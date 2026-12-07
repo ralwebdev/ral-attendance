@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "node --watch src/server.js",
     "start": "node src/server.js",
+    "scheduler": "node src/jobs/scheduler.js",
     "test": "vitest run"
   },
   "dependencies": {

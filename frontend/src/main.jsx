@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 import Directory from './Directory.jsx';
+import Scheduling from './Scheduling.jsx';
+import Today from './Today.jsx';
 
 let csrf = '';
 async function request(path, body) {
@@ -60,7 +62,7 @@ function App() {
   }
   return <main className="page"><section className="card" aria-labelledby="title">
     <header className="brand"><div className="logo">RAL</div><div><h1 id="title">RAL Online Attendance</h1><p>Red Apple Learning</p></div></header>
-    <div className="content">{user ? <><p className="eyebrow">{user.role}</p><h2>Welcome, {user.name}</h2>{user.role === 'ADMIN' ? <Directory api={directoryRequest} /> : <p>Class management and attendance features will be available in a later phase.</p>}<button disabled={busy} onClick={logout}>Sign out</button></> : <><p className="eyebrow">Online &amp; offline classes</p><h2>{mode === 'login' ? 'Sign in to your account' : mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}</h2>
+    <div className="content">{user ? <><p className="eyebrow">{user.role}</p><h2>Welcome, {user.name}</h2>{user.role === 'ADMIN' ? <><Directory api={directoryRequest} /><Scheduling api={directoryRequest} /></> : <Today api={directoryRequest} />}<button disabled={busy} onClick={logout}>Sign out</button></> : <><p className="eyebrow">Online &amp; offline classes</p><h2>{mode === 'login' ? 'Sign in to your account' : mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}</h2>
       <form onSubmit={submit}>{mode !== 'reset' && <label>Email or user ID<input required autoComplete="username" value={identifier} onChange={e => setIdentifier(e.target.value)} /></label>}{mode !== 'forgot' && <label>{mode === 'reset' ? 'New password' : 'Password'}<input required type="password" minLength={mode === 'reset' ? 12 : undefined} autoComplete={mode === 'reset' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>}<button disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Send reset instructions' : 'Update password'}</button></form>
       {mode !== 'reset' && <button className="link" type="button" onClick={() => { setMode(mode === 'login' ? 'forgot' : 'login'); setMessage(''); }}>{mode === 'login' ? 'Forgot password?' : 'Back to sign in'}</button>}</>}
       {message && <div className="notice" role="status">{message}</div>}</div>

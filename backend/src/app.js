@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import cookieParser from 'cookie-parser';
 import { createAuth } from './modules/auth/routes.js';
 import { createDirectory } from './modules/directory/routes.js';
+import { createScheduling } from './modules/scheduling/routes.js';
 
 export function createApp({ databaseReady, config, authConfig, sendReset }) {
   const app = express();
@@ -19,6 +20,7 @@ export function createApp({ databaseReady, config, authConfig, sendReset }) {
   if (config && authConfig) {
     const auth = createAuth({ config, authConfig, sendReset });
     app.use('/api/v1/auth', auth.router);
+    app.use('/api/v1', createScheduling(auth));
     app.use('/api/v1', createDirectory(auth));
   }
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' }, meta: {} }));
