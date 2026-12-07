@@ -5,6 +5,7 @@
   "scripts": {
     "dev:backend": "npm run dev -w backend",
     "dev:frontend": "npm run dev -w frontend",
+    "seedAdmin": "npm run seedAdmin -w backend",
     "test": "npm run test --workspaces --if-present",
     "build": "npm run build -w frontend"
   },

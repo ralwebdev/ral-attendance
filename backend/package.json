@@ -8,6 +8,7 @@
     "scheduler": "node src/jobs/scheduler.js",
     "email-worker": "node src/workers/email.js",
     "indexes": "node scripts/create-indexes.js",
+    "seedAdmin": "node scripts/create-admin.js",
     "test": "vitest run"
   },
   "dependencies": {
