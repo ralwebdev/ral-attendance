@@ -13,15 +13,15 @@ async function request(path, body) {
   return json.data;
 }
 let refreshInFlight;
-async function directoryRequest(path, method = 'GET', body) {
-  const options = { method, credentials: 'same-origin', headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
+async function directoryRequest(path, method = 'GET', body, idempotencyKey) {
+  const options = { method, credentials: 'same-origin', headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf, ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) };
   let response = await fetch(`/api/v1/${path}`, options);
   if (response.status === 401) {
     refreshInFlight ||= request('refresh', {}).finally(() => { refreshInFlight = null; });
     try { await refreshInFlight; response = await fetch(`/api/v1/${path}`, options); } catch { throw new Error('Session expired. Sign in again.'); }
   }
   const json = await response.json();
-  if (!response.ok) throw new Error(json.error?.message || 'Request failed');
+  if (!response.ok) { const error = new Error(json.error?.message || 'Request failed'); error.status = response.status; throw error; }
   return json;
 }
 const initialReset = new URLSearchParams(window.location.search).get('reset');
@@ -62,7 +62,7 @@ function App() {
   }
   return <main className="page"><section className="card" aria-labelledby="title">
     <header className="brand"><div className="logo">RAL</div><div><h1 id="title">RAL Online Attendance</h1><p>Red Apple Learning</p></div></header>
-    <div className="content">{user ? <><p className="eyebrow">{user.role}</p><h2>Welcome, {user.name}</h2>{user.role === 'ADMIN' ? <><Directory api={directoryRequest} /><Scheduling api={directoryRequest} /></> : <Today api={directoryRequest} />}<button disabled={busy} onClick={logout}>Sign out</button></> : <><p className="eyebrow">Online &amp; offline classes</p><h2>{mode === 'login' ? 'Sign in to your account' : mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}</h2>
+    <div className="content">{user ? <><p className="eyebrow">{user.role}</p><h2>Welcome, {user.name}</h2>{user.role === 'ADMIN' ? <><Directory api={directoryRequest} /><Scheduling api={directoryRequest} /><Today api={directoryRequest} role={user.role} userId={user.id} /></> : <Today api={directoryRequest} role={user.role} userId={user.id} />}<button disabled={busy} onClick={logout}>Sign out</button></> : <><p className="eyebrow">Online &amp; offline classes</p><h2>{mode === 'login' ? 'Sign in to your account' : mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}</h2>
       <form onSubmit={submit}>{mode !== 'reset' && <label>Email or user ID<input required autoComplete="username" value={identifier} onChange={e => setIdentifier(e.target.value)} /></label>}{mode !== 'forgot' && <label>{mode === 'reset' ? 'New password' : 'Password'}<input required type="password" minLength={mode === 'reset' ? 12 : undefined} autoComplete={mode === 'reset' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>}<button disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Send reset instructions' : 'Update password'}</button></form>
       {mode !== 'reset' && <button className="link" type="button" onClick={() => { setMode(mode === 'login' ? 'forgot' : 'login'); setMessage(''); }}>{mode === 'login' ? 'Forgot password?' : 'Back to sign in'}</button>}</>}
       {message && <div className="notice" role="status">{message}</div>}</div>

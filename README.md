@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-The repository includes authentication, an initial admin directory and scheduling in progress. It is not ready for production or real attendance. Attendance punches and alerts are not implemented. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verification and open decisions.
+The repository includes authentication, an initial admin directory, scheduling and attendance work in progress. It is not ready for production or real attendance. Alerts are not implemented. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verification and open decisions.
 
 Use Node.js 22. Install with `npm ci`, copy `backend/.env.example` to `backend/.env`, and configure the MongoDB URI, application origin, access-token secret and approved token lifetimes. No lifetime values are assumed by the application. Run `npm run dev:backend` and `npm run dev:frontend`; Vite proxies API and health requests to the API on port 4000. MongoDB must be reachable at API startup. `/health` is liveness; `/ready` reports the database connection state, not transaction capability. Unique and TTL indexes for users and refresh sessions are created at startup; existing conflicting data must be resolved before startup.
 
@@ -13,6 +13,12 @@ Run `npm test` and `npm run build` from the root. To run MongoDB integration tes
 ## Scheduler
 
 Maintain the holiday calendar before the affected IST date. Set `SCHEDULER_START_DATE` in `backend/.env` to the first IST date that the scheduler is responsible for, then run `npm run scheduler -w backend` as a **separate, supervised process**. It checks after 00:05 IST, snapshots today's eligible schedules and records earlier missed dates for admin review rather than fabricating historical rosters. It uses a database lease and unique occurrence indexes. Missed-date resolution, production monitoring and operational review are not yet implemented; do not treat the scheduler as production-ready. New schedules and holiday changes must be entered before their effective date. Only same-day recurring class times are currently supported.
+
+## Attendance policy configuration
+
+Before testing punches, set every attendance policy variable listed in `backend/.env.example` to an approved nonnegative whole number of minutes and restart the API. `ATTENDANCE_GRACE_TIME_MINUIT` is the configured grace period; the faculty and student opening and closing values are minutes before and after the scheduled start. `EARLY_COMPLETION_THRESHOLD_MINUTES` is how many minutes before the scheduled end the class must finish to be classified early. Values up to 10,080 minutes are accepted as a technical safety bound. No default policy values are supplied. When any value is missing or invalid, punches return `POLICY_UNAVAILABLE`; faculty roster marking and admin corrections are separate operations.
+
+Punches and marks require a MongoDB replica set and an `Idempotency-Key`. They use server time, never browser time. The host clock must be monitored and synchronized; an NTP health gate is not yet implemented, so do not use this for actual attendance. Audit hashing is tamper-evident and does not protect against an attacker with privileged database access; append-only database permissions and externally protected checkpoints are still required.
 
 Use `docs/01` through `docs/13` in numerical order. These are implementation specifications, not source code.
 
