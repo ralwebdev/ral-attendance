@@ -1,11 +1,56 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
 
+let csrf = '';
+async function request(path, body) {
+  const response = await fetch(`/api/v1/auth/${path}`, { method: body === undefined ? 'GET' : 'POST', credentials: 'same-origin', headers: body === undefined ? {} : { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const json = await response.json();
+  if (!response.ok) { const error = new Error(json.error?.message || 'Request failed'); error.status = response.status; throw error; }
+  return json.data;
+}
+const initialReset = new URLSearchParams(window.location.search).get('reset');
+if (initialReset) window.history.replaceState(null, '', window.location.pathname);
+
 function App() {
+  const [user, setUser] = useState(null);
+  const [mode, setMode] = useState(initialReset ? 'reset' : 'login');
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(true);
+  useEffect(() => { (async () => {
+    try {
+      csrf = (await request('csrf')).csrfToken;
+      if (!initialReset) {
+        try { setUser((await request('me')).user); }
+        catch (error) { if (error.status === 401) { try { setUser((await request('refresh', {})).user); } catch (refreshError) { if (refreshError.status !== 401) setMessage('Unable to restore the session.'); } } else setMessage('Unable to reach the service.'); }
+      }
+    } catch { setMessage('Unable to connect to the service. Reload to try again.'); }
+    finally { setBusy(false); }
+  })(); }, []);
+  async function submit(event) {
+    event.preventDefault(); setBusy(true); setMessage('');
+    try {
+      if (mode === 'login') setUser((await request('login', { identifier, password })).user);
+      if (mode === 'forgot') setMessage((await request('forgot-password', { identifier })).message);
+      if (mode === 'reset') { await request('reset-password', { token: initialReset, newPassword: password }); setMode('login'); setMessage('Password changed. Sign in with your new password.'); }
+      setPassword('');
+    } catch (error) { setMessage(error.message || 'Unable to complete request.'); }
+    finally { setBusy(false); }
+  }
+  async function logout() {
+    setBusy(true); setMessage('');
+    try { await request('logout', {}); setUser(null); }
+    catch { setMessage('Sign-out failed. Please try again.'); }
+    finally { setBusy(false); }
+  }
   return <main className="page"><section className="card" aria-labelledby="title">
     <header className="brand"><div className="logo">RAL</div><div><h1 id="title">RAL Online Attendance</h1><p>Red Apple Learning</p></div></header>
-    <div className="content"><p className="eyebrow">Online &amp; offline classes</p><h2>Attendance &amp; Class Alerts</h2><p>The portal is being prepared. Sign-in and class management will be available after their implementation and review.</p><div className="notice" role="status">Sign-in is not yet available.</div></div>
+    <div className="content">{user ? <><p className="eyebrow">{user.role}</p><h2>Welcome, {user.name}</h2><p>Class management and attendance features will be available in a later phase.</p><button disabled={busy} onClick={logout}>Sign out</button></> : <><p className="eyebrow">Online &amp; offline classes</p><h2>{mode === 'login' ? 'Sign in to your account' : mode === 'forgot' ? 'Reset your password' : 'Choose a new password'}</h2>
+      <form onSubmit={submit}>{mode !== 'reset' && <label>Email or user ID<input required autoComplete="username" value={identifier} onChange={e => setIdentifier(e.target.value)} /></label>}{mode !== 'forgot' && <label>{mode === 'reset' ? 'New password' : 'Password'}<input required type="password" minLength={mode === 'reset' ? 12 : undefined} autoComplete={mode === 'reset' ? 'new-password' : 'current-password'} value={password} onChange={e => setPassword(e.target.value)} /></label>}<button disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : mode === 'forgot' ? 'Send reset instructions' : 'Update password'}</button></form>
+      {mode !== 'reset' && <button className="link" type="button" onClick={() => { setMode(mode === 'login' ? 'forgot' : 'login'); setMessage(''); }}>{mode === 'login' ? 'Forgot password?' : 'Back to sign in'}</button>}</>}
+      {message && <div className="notice" role="status">{message}</div>}</div>
   </section></main>;
 }
 

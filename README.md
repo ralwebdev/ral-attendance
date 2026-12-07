@@ -1,10 +1,14 @@
 # RAL Attendance — Architecture documentation
 
-## Phase 1 foundation
+## Current implementation
 
-The repository now includes a React/Vite shell and an Express/Mongoose API foundation. It is not ready for real attendance or production use. Sign-in, authorization and operational workflows are not implemented. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verification and open decisions.
+The repository includes a React/Vite shell and an Express/Mongoose authentication foundation. It is not ready for real attendance or production use. Class management and attendance workflows are not implemented. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verification and open decisions.
 
-Use Node.js 22. Install with `npm ci`, copy `backend/.env.example` to `backend/.env`, and configure the MongoDB URI and application origin. Run `npm run dev:backend` and `npm run dev:frontend`; Vite proxies API and health requests to the API on port 4000. MongoDB must be reachable at API startup. Run `npm test` and `npm run build` from the root. `/health` is liveness; `/ready` reports the database connection state, not transaction capability.
+Use Node.js 22. Install with `npm ci`, copy `backend/.env.example` to `backend/.env`, and configure the MongoDB URI, application origin, access-token secret and approved token lifetimes. No lifetime values are assumed by the application. Run `npm run dev:backend` and `npm run dev:frontend`; Vite proxies API and health requests to the API on port 4000. MongoDB must be reachable at API startup. `/health` is liveness; `/ready` reports the database connection state, not transaction capability. Unique and TTL indexes for users and refresh sessions are created at startup; existing conflicting data must be resolved before startup.
+
+There is no public signup. For an empty user collection only, an operator can set `RAL_BOOTSTRAP_PASSWORD` in their process environment and run `node scripts/create-admin.js` from the backend directory; the script prompts for the other fields. Remove the environment variable afterward. Subsequent user provisioning is a later phase. Configure all SMTP fields to enable password reset; without them the reset API returns unavailable. The SMTP account must permit TLS and send as the configured sender. Verify actual delivery in staging before use.
+
+Run `npm test` and `npm run build` from the root. To run MongoDB integration tests, set `TEST_MONGODB_URI` to a disposable MongoDB server; tests create and delete a uniquely named test database. Without it, those tests are skipped. CI configures a MongoDB service. Password-reset email delivery uses a test adapter in the integration tests only.
 
 Use `docs/01` through `docs/13` in numerical order. These are implementation specifications, not source code.
 

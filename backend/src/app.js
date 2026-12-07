@@ -1,8 +1,10 @@
 import express from 'express';
 import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
+import cookieParser from 'cookie-parser';
+import { createAuth } from './modules/auth/routes.js';
 
-export function createApp({ databaseReady }) {
+export function createApp({ databaseReady, config, authConfig, sendReset }) {
   const app = express();
   app.disable('x-powered-by');
   app.use(helmet());
@@ -12,6 +14,8 @@ export function createApp({ databaseReady }) {
     next();
   });
   app.use(express.json({ limit: '32kb', strict: true }));
+  app.use(cookieParser());
+  if (config && authConfig) app.use('/api/v1/auth', createAuth({ config, authConfig, sendReset }).router);
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' }, meta: {} }));
   app.get('/ready', (_req, res) => {
     const ready = databaseReady();
