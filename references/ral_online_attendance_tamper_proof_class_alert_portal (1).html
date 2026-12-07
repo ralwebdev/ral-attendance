@@ -1,0 +1,2533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAL Online Attendance — Tamper-Proof Class &amp; Alert Portal</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            ral: {
+              50: '#FEF2F2',
+              100: '#FEE2E2',
+              600: '#DC2626',
+              700: '#B91C1C',
+              800: '#991B1B',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #FFFFFF;
+      color: #0F172A;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F8FAFC;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+    .tab-active {
+      color: #DC2626;
+      border-bottom: 2px solid #DC2626;
+      background-color: #FEF2F2;
+    }
+    @media print {
+      header nav, .no-print {
+        display: none !important;
+      }
+      body {
+        background: #FFFFFF !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- ROLE-BASED LOGIN SCREEN (ADMIN / FACULTY / STUDENT)                   -->
+  <!-- ===================================================================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center bg-slate-50 px-4 py-8">
+    <div class="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-lg overflow-hidden">
+      <!-- Brand Header -->
+      <div class="bg-slate-900 text-white px-6 py-5 flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-ral-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+          RAL
+        </div>
+        <div>
+          <h1 class="text-lg font-bold leading-tight">RAL Online Attendance</h1>
+          <p class="text-xs text-slate-300">Role-Based Access — Red Apple Learning</p>
+        </div>
+      </div>
+
+      <!-- Role Selector Tabs -->
+      <div class="grid grid-cols-3 border-b border-slate-200 bg-slate-50 text-xs font-semibold">
+        <button type="button" id="loginRole-ADMIN" onclick="selectLoginRole('ADMIN')"
+          class="py-3 text-center transition-colors border-b-2 border-ral-600 text-ral-600 bg-white">
+          Admin / CEO
+        </button>
+        <button type="button" id="loginRole-FACULTY" onclick="selectLoginRole('FACULTY')"
+          class="py-3 text-center transition-colors border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+          Faculty
+        </button>
+        <button type="button" id="loginRole-STUDENT" onclick="selectLoginRole('STUDENT')"
+          class="py-3 text-center transition-colors border-b-2 border-transparent text-slate-600 hover:text-slate-900">
+          Student
+        </button>
+      </div>
+
+      <!-- Login Form -->
+      <form onsubmit="handleLoginSubmit(event)" class="p-6 space-y-4">
+        <div>
+          <label id="loginIdLabel" class="block text-xs font-semibold text-slate-700 mb-1.5">Admin Email</label>
+          <input type="text" id="loginIdentifier" required autocomplete="username"
+            placeholder="admin@redapplelearning.in"
+            class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Access PIN / Password</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password"
+            placeholder="Enter password"
+            class="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600" />
+        </div>
+
+        <p id="loginErrorMsg" class="hidden text-xs font-semibold text-ral-600 bg-ral-50 border border-ral-100 rounded-lg px-3 py-2"></p>
+
+        <button type="submit"
+          class="w-full py-2.5 px-4 rounded-xl bg-ral-600 hover:bg-ral-700 text-white text-sm font-semibold shadow-sm transition-colors">
+          Sign In to Portal
+        </button>
+
+        <!-- Quick Demo Access Box -->
+        <div class="pt-3 border-t border-slate-100 space-y-2">
+          <p class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Quick Demo Credentials (1-Click Fill)</p>
+          <div class="grid grid-cols-1 gap-1.5 text-xs">
+            <button type="button" onclick="fillDemoCredentials('ADMIN')"
+              class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between">
+              <span class="font-semibold text-slate-800">Admin: <span class="font-normal text-slate-600">admin@redapplelearning.in</span></span>
+              <span class="font-mono text-[11px] text-slate-500">admin123</span>
+            </button>
+            <button type="button" onclick="fillDemoCredentials('FACULTY')"
+              class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between">
+              <span class="font-semibold text-slate-800">Faculty: <span class="font-normal text-slate-600">arjun.chatterjee@redapplelearning.in</span></span>
+              <span class="font-mono text-[11px] text-slate-500">faculty123</span>
+            </button>
+            <button type="button" onclick="fillDemoCredentials('STUDENT')"
+              class="text-left px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 flex items-center justify-between">
+              <span class="font-semibold text-slate-800">Student: <span class="font-normal text-slate-600">STU-101 (Rohan Sen)</span></span>
+              <span class="font-mono text-[11px] text-slate-500">student123</span>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- AUTHENTICATED APPLICATION SHELL                                       -->
+  <!-- ===================================================================== -->
+  <div id="appShell" class="hidden flex-1 flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- TOP NAVIGATION BAR & SERVER-VERIFIED IST CLOCK                        -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-xs">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between py-3 gap-2">
+        <!-- Brand -->
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-ral-600 text-white flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
+            RAL
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">
+                RAL Online Attendance
+              </h1>
+              <span class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+                Tamper-Evident
+              </span>
+            </div>
+            <p class="text-xs text-slate-500">
+              Red Apple Learning — Online &amp; Offline Class Attendance &amp; 1-Click Alert Portal
+            </p>
+          </div>
+        </div>
+
+        <!-- Authoritative Network Time Status & Drift Warning -->
+        <div class="flex flex-wrap items-center justify-between md:justify-end gap-2">
+          <div id="clockTrustBadge" class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+            <span id="clockDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+            <div class="leading-tight">
+              <div id="istClock" class="text-xs sm:text-sm font-semibold text-slate-800 tabular-nums">
+                Syncing Server IST...
+              </div>
+              <div id="clockSourceLabel" class="text-[10px] font-medium text-slate-500">
+                Verifying network time...
+              </div>
+            </div>
+          </div>
+          <button type="button" onclick="syncServerTime(true)" title="Re-sync authoritative server time"
+            class="no-print p-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+          </button>
+
+          <!-- Logged-In User Badge & Sign Out -->
+          <div class="no-print flex items-center gap-2 pl-2 border-l border-slate-200">
+            <div class="text-right leading-tight">
+              <div id="userDisplayName" class="text-xs font-bold text-slate-900">—</div>
+              <div id="userRoleBadge" class="text-[10px] font-semibold uppercase tracking-wider text-ral-600">—</div>
+            </div>
+            <button type="button" onclick="logoutUser()"
+              class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-ral-50 hover:text-ral-700 hover:border-ral-200 text-slate-700 text-xs font-semibold transition-colors">
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clock Tampering / Drift Banner (Hidden unless local device clock is manipulated > 60s) -->
+      <div id="clockTamperBanner" class="hidden mb-2 px-3 py-2 rounded-lg bg-ral-50 border border-ral-600/30 text-ral-800 text-xs flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <svg class="w-4 h-4 text-ral-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+          </svg>
+          <span id="clockTamperText" class="font-medium">Device clock mismatch detected! Attendance punches will strictly use authoritative Server IST time and flag this device.</span>
+        </div>
+      </div>
+
+      <!-- 5 Navigation Tabs -->
+      <nav class="flex overflow-x-auto -mb-px space-x-1 sm:space-x-2" aria-label="Main Navigation">
+        <button onclick="switchTab('monitor')" id="tab-monitor"
+          class="nav-tab whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold rounded-t-lg transition-colors tab-active">
+          Live Class Monitor
+        </button>
+        <button onclick="switchTab('teacher')" id="tab-teacher"
+          class="nav-tab whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-t-lg transition-colors">
+          Teacher Portal
+        </button>
+        <button onclick="switchTab('student')" id="tab-student"
+          class="nav-tab whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-t-lg transition-colors">
+          Student Portal
+        </button>
+        <button onclick="switchTab('audit')" id="tab-audit"
+          class="nav-tab whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-t-lg transition-colors flex items-center gap-1.5">
+          Audit &amp; Email Log
+          <span id="logCountBadge" class="inline-flex items-center justify-center px-2 py-0.5 text-[11px] font-bold rounded-full bg-slate-200 text-slate-700">0</span>
+        </button>
+        <button onclick="switchTab('setup')" id="tab-setup"
+          class="nav-tab whitespace-nowrap px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-600 hover:text-slate-900 hover:bg-slate-50 rounded-t-lg transition-colors">
+          Directory &amp; Email Setup
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT CONTAINER                                                -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- =================================================================== -->
+    <!-- TAB 1: LIVE CLASS MONITOR (ADMIN / LEADERSHIP DASHBOARD)            -->
+    <!-- =================================================================== -->
+    <section id="view-monitor" class="tab-view space-y-6">
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <p class="text-xs font-medium text-slate-500 uppercase tracking-wider">Scheduled Classes</p>
+          <p id="kpi-scheduled" class="mt-1.5 text-2xl sm:text-3xl font-bold text-slate-900">0</p>
+          <p id="kpi-modes-sub" class="text-xs text-slate-500 mt-1">Online &amp; Offline</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <p class="text-xs font-medium text-emerald-700 uppercase tracking-wider">On-Time</p>
+          <p id="kpi-ontime" class="mt-1.5 text-2xl sm:text-3xl font-bold text-emerald-600">0</p>
+          <p class="text-xs text-slate-500 mt-1">Running as planned</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <p class="text-xs font-medium text-amber-700 uppercase tracking-wider">Delayed / Postponed</p>
+          <p id="kpi-delayed" class="mt-1.5 text-2xl sm:text-3xl font-bold text-amber-600">0</p>
+          <p class="text-xs text-slate-500 mt-1">Schedule exceptions</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <p class="text-xs font-medium text-ral-700 uppercase tracking-wider">Absences Logged</p>
+          <p id="kpi-absences" class="mt-1.5 text-2xl sm:text-3xl font-bold text-ral-600">0</p>
+          <p class="text-xs text-slate-500 mt-1">Faculty &amp; students</p>
+        </div>
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 col-span-2 sm:col-span-1">
+          <p class="text-xs font-medium text-blue-700 uppercase tracking-wider">Verified Punches</p>
+          <p id="kpi-punches" class="mt-1.5 text-2xl sm:text-3xl font-bold text-blue-600">0</p>
+          <p class="text-xs text-slate-500 mt-1">Locked timestamps</p>
+        </div>
+      </div>
+
+      <!-- Filter, Search & Downloadable Reports Toolbar -->
+      <div class="no-print bg-slate-50 border border-slate-200 rounded-xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div class="flex flex-col sm:flex-row gap-2.5 flex-1">
+          <div class="relative flex-1 max-w-sm">
+            <input type="text" id="monitorSearch" oninput="renderMonitor()"
+              placeholder="Search batch, course, or faculty..."
+              class="w-full bg-white border border-slate-300 rounded-lg pl-3 pr-9 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-ral-600 focus:border-ral-600" />
+            <svg class="w-4 h-4 text-slate-400 absolute right-3 top-2.5 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 1010.5 18a7.5 7.5 0 006.15-3.35z" />
+            </svg>
+          </div>
+          <select id="monitorModeFilter" onchange="renderMonitor()"
+            class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-ral-600">
+            <option value="ALL">All Modes (Online &amp; Offline)</option>
+            <option value="Online">Online Classes</option>
+            <option value="Offline">Offline (In-Center)</option>
+          </select>
+          <select id="monitorStatusFilter" onchange="renderMonitor()"
+            class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-ral-600">
+            <option value="ALL">All Class Statuses</option>
+            <option value="Scheduled">Scheduled</option>
+            <option value="On-Time">On-Time</option>
+            <option value="Delayed">Delayed</option>
+            <option value="Postponed">Postponed</option>
+            <option value="Teacher Absent">Teacher Absent</option>
+            <option value="Early Completion">Early Completion</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportAttendanceCSV()"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold transition-colors shadow-xs">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+            </svg>
+            Download Attendance Report (CSV)
+          </button>
+          <button onclick="exportAuditCSV()"
+            class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-800 text-xs sm:text-sm font-semibold transition-colors">
+            Audit Log CSV
+          </button>
+          <button onclick="window.print()"
+            class="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold transition-colors">
+            Print / PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- Live Class Schedule Table -->
+      <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200">
+            <thead class="bg-slate-50">
+              <tr>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Batch, Mode &amp; Course</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Schedule vs Login (IST)</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Faculty</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Teacher Status</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Student Logins</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-600 uppercase tracking-wider">Class Status</th>
+                <th class="no-print px-4 py-3 text-right text-xs font-semibold text-slate-600 uppercase tracking-wider">Quick Action</th>
+              </tr>
+            </thead>
+            <tbody id="monitorTableBody" class="divide-y divide-slate-200 bg-white text-sm">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 2: TEACHER PORTAL (LOCKED SERVER-VERIFIED TIMESTAMPS)           -->
+    <!-- =================================================================== -->
+    <section id="view-teacher" class="tab-view hidden space-y-6">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Faculty Login Punch &amp; Student Attendance</h2>
+            <p class="text-xs text-slate-500">Login and class completion times are strictly locked using verified Server IST timestamps—manual time editing is disabled.</p>
+          </div>
+          <span id="teacherLastUpdated" class="text-xs font-medium text-slate-600 bg-white border border-slate-200 px-3 py-1 rounded-full">
+            Not updated yet
+          </span>
+        </div>
+
+        <!-- Session Selector -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">Select Class Session / Batch</label>
+            <select id="teacherBatchSelect" onchange="loadTeacherBatch()"
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600">
+            </select>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-3 flex items-center justify-between gap-2">
+            <div>
+              <p class="text-xs text-slate-500">Assigned Faculty</p>
+              <p id="teacherAssignedName" class="text-sm font-bold text-slate-900">—</p>
+              <p id="teacherAssignedEmail" class="text-xs text-slate-500">—</p>
+            </div>
+            <div class="text-right">
+              <div id="teacherModeBadge" class="mb-1"></div>
+              <p id="teacherScheduledTime" class="text-xs font-semibold text-slate-800">—</p>
+              <p id="teacherLocationText" class="text-[11px] text-slate-500">—</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Teacher Timestamped Punch & Status Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="lg:col-span-1 space-y-4 bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
+          <h3 class="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2">1. Tamper-Proof Faculty Punch</h3>
+
+          <!-- Locked Teacher Login / Logout Buttons -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-600">Teacher Login Time:</span>
+              <span id="teacherLoginTimeDisplay" class="text-xs font-bold text-slate-900 tabular-nums">Not Clocked In</span>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-600">Class End / Logout:</span>
+              <span id="teacherLogoutTimeDisplay" class="text-xs font-bold text-slate-900 tabular-nums">Not Clocked Out</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <button type="button" id="btnTeacherClockIn" onclick="teacherClockIn()"
+                class="py-2 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                Clock In (Login)
+              </button>
+              <button type="button" id="btnTeacherClockOut" onclick="teacherClockOut()"
+                class="py-2 px-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-slate-200 disabled:text-slate-500 text-white text-xs font-semibold transition-colors flex items-center justify-center gap-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                </svg>
+                Clock Out (End)
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 leading-snug">
+              Once stamped, login &amp; logout times are cryptographically hashed and locked to prevent manipulation.
+            </p>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Mark Faculty Absent (if unable to attend)</label>
+            <button type="button" onclick="markTeacherAbsent()"
+              class="w-full py-2 px-3 rounded-lg border border-ral-600 text-ral-600 hover:bg-ral-50 text-xs font-semibold transition-colors">
+              Mark Teacher Absent
+            </button>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1.5">Class Status</label>
+            <select id="teacherClassStatus" onchange="updateTeacherBroadcastHint()"
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600">
+              <option value="Scheduled">Scheduled</option>
+              <option value="On-Time">On-Time</option>
+              <option value="Delayed">Delayed</option>
+              <option value="Postponed">Postponed</option>
+              <option value="Early Completion">Early Completion</option>
+              <option value="Teacher Absent">Teacher Absent</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Remarks / Reason</label>
+            <textarea id="teacherRemarks" rows="3"
+              placeholder="e.g., Delayed by 15 mins due to Zoom/projector setup, or postponed to Friday..."
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-ral-600"></textarea>
+          </div>
+        </div>
+
+        <!-- Student Roster -->
+        <div class="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3 mb-4">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">2. Student Attendance Roster &amp; Login Timestamps</h3>
+                <p class="text-xs text-slate-500">Each student's login time is auto-stamped on first mark and locked against backdating.</p>
+              </div>
+              <button type="button" onclick="markAllUnmarkedPresent()"
+                class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition-colors">
+                Stamp Unmarked Present
+              </button>
+            </div>
+
+            <div id="teacherStudentRoster" class="space-y-2.5">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Action Footer -->
+          <div class="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+            <div id="teacherRecipientHint" class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+              Broadcast will notify Admin, CEO, Teacher, Students &amp; Parents.
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2 shrink-0">
+              <button type="button" onclick="saveTeacherSession(false)"
+                class="px-4 py-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors">
+                Save Status
+              </button>
+              <button type="button" onclick="saveTeacherSession(true)"
+                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-ral-600 hover:bg-ral-700 text-white text-sm font-semibold shadow-sm transition-colors">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                </svg>
+                Save &amp; Shoot 1-Click Broadcast Email
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 3: STUDENT PORTAL (LOCKED LOGIN TIMESTAMP)                      -->
+    <!-- =================================================================== -->
+    <section id="view-student" class="tab-view hidden space-y-6">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-5">
+        <h2 class="text-lg font-bold text-slate-900">Student Timestamped Login &amp; Issue Reporting</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Record your verified login time for Online or Offline classes, or instantly alert RAL Admin, CEO, Faculty, and Parents.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">1. Select Your Batch</label>
+            <select id="studentBatchSelect" onchange="populateStudentDropdown()"
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600">
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">2. Select Your Name</label>
+            <select id="studentNameSelect" onchange="renderStudentStatusCard()"
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600">
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Quick Self Check-In Card -->
+        <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-base font-bold text-slate-900">Tamper-Proof Student Login</h3>
+              <span id="studentCurrentBadge"></span>
+            </div>
+            <div id="studentSessionInfo" class="bg-slate-50 border border-slate-200 rounded-lg p-4 space-y-2 text-sm">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="mt-6">
+            <button type="button" id="btnStudentClockIn" onclick="studentMarkPresent()"
+              class="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-500 text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Clock In — Record Verified Login Timestamp
+            </button>
+            <p id="studentCheckinConfirm" class="text-xs text-emerald-700 font-medium text-center mt-2.5 min-h-[1rem]"></p>
+          </div>
+        </div>
+
+        <!-- Report Absence / Class Issue Form -->
+        <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs">
+          <h3 class="text-base font-bold text-slate-900 mb-1">Report Absence / Class Issue</h3>
+          <p class="text-xs text-slate-500 mb-4">Logs a verified timestamp and dispatches a 1-click broadcast email to RAL Admin, CEO, Teacher, affected Student(s), and Parents.</p>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Event / Issue Type</label>
+              <select id="studentIssueType"
+                class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600">
+                <option value="Student Absent (Self)">Student Absent (Self)</option>
+                <option value="Teacher Absent / Not Joined">Teacher Absent / Not Joined</option>
+                <option value="Class Delayed">Class Delayed</option>
+                <option value="Class Postponed">Class Postponed</option>
+                <option value="Class Ended Early">Class Ended Early</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1.5">Brief Note / Reason</label>
+              <textarea id="studentIssueNote" rows="3"
+                placeholder="e.g., Unable to attend today due to fever, or Waiting in Zoom/Lab—faculty hasn't joined after 15 mins..."
+                class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-ral-600"></textarea>
+            </div>
+
+            <button type="button" onclick="studentSubmitIssue()"
+              class="w-full py-3 px-4 rounded-xl bg-ral-600 hover:bg-ral-700 text-white font-semibold text-sm shadow-sm transition-colors flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              </svg>
+              Submit &amp; Shoot 1-Click Broadcast Email
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 4: VERIFIED TIMESTAMP AUDIT TRAIL & EMAIL DISPATCH LOG          -->
+    <!-- =================================================================== -->
+    <section id="view-audit" class="tab-view hidden space-y-6">
+      <!-- Verified Timestamp Audit Trail -->
+      <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+        <div class="p-4 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Cryptographic Login &amp; Timestamp Audit Trail</h2>
+            <p class="text-xs text-slate-500">Every teacher and student login punch is hash-chained (SHA-256) with server-verified IST time and clock-drift status.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="verifyAuditChain()"
+              class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors">
+              Verify Chain Integrity
+            </button>
+            <button type="button" onclick="exportAuditCSV()"
+              class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors">
+              Download Audit CSV
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="min-w-full divide-y divide-slate-200 text-xs">
+            <thead class="bg-slate-50">
+              <tr>
+                <th class="px-4 py-2.5 text-left font-semibold text-slate-600 uppercase">Verified IST Timestamp</th>
+                <th class="px-4 py-2.5 text-left font-semibold text-slate-600 uppercase">Batch &amp; Mode</th>
+                <th class="px-4 py-2.5 text-left font-semibold text-slate-600 uppercase">User &amp; Role</th>
+                <th class="px-4 py-2.5 text-left font-semibold text-slate-600 uppercase">Action</th>
+                <th class="px-4 py-2.5 text-left font-semibold text-slate-600 uppercase">Time Source / Integrity</th>
+                <th class="px-4 py-2.5 text-left font-semibold text-slate-600 uppercase">SHA-256 Hash</th>
+              </tr>
+            </thead>
+            <tbody id="auditTableBody" class="divide-y divide-slate-200 bg-white">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Email Dispatch Log -->
+      <div class="space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl p-4">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">1-Click Email Dispatch Log</h2>
+            <p class="text-xs text-slate-500">Complete history of multi-recipient alerts sent to Admin, CEO, Faculty, Students, and Parents.</p>
+          </div>
+          <span id="logSummaryText" class="text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded-lg">
+            0 alerts recorded
+          </span>
+        </div>
+        <div id="emailLogList" class="space-y-3">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- TAB 5: DIRECTORY & EMAIL SETUP                                      -->
+    <!-- =================================================================== -->
+    <section id="view-setup" class="tab-view hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Global Leadership Emails -->
+        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-base font-bold text-slate-900">Global Leadership Recipients</h2>
+            <p class="text-xs text-slate-500">Automatically included in every 1-click broadcast email.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">RAL Admin Email</label>
+            <input type="email" id="setupAdminEmail"
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">RAL CEO Email</label>
+            <input type="email" id="setupCeoEmail"
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          </div>
+          <button type="button" onclick="saveGlobalEmails()"
+            class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+            Save Global Recipients
+          </button>
+        </div>
+
+        <!-- Zero-Cost Auto-Email & Server-Side Sheet Logging (Google Apps Script) -->
+        <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-base font-bold text-slate-900">Zero-Cost Auto-Email &amp; Server Timestamp Webhook</h2>
+            <p class="text-xs text-slate-500">Optional: Paste a free Google Apps Script Web App URL to send Gmail broadcasts silently and stamp attendance on Google's own servers.</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Apps Script Webhook URL</label>
+            <input type="url" id="setupWebhookUrl" placeholder="https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec"
+              class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="saveWebhookUrl()"
+              class="px-4 py-2 rounded-lg bg-ral-600 hover:bg-ral-700 text-white text-sm font-semibold transition-colors">
+              Save Webhook URL
+            </button>
+            <button type="button" onclick="toggleGasSnippet()"
+              class="px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors">
+              Show / Hide Apps Script Code
+            </button>
+          </div>
+
+          <div id="gasSnippetContainer" class="hidden mt-3 bg-slate-900 text-slate-100 rounded-lg p-3 text-xs relative">
+            <div class="flex items-center justify-between mb-2 border-b border-slate-700 pb-1.5">
+              <span class="font-semibold text-slate-300">Code.gs — Deploy as Web App (Execute as: Me, Access: Anyone)</span>
+              <button type="button" onclick="copyGasCode()"
+                class="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-white text-[11px] font-semibold">
+                Copy Code
+              </button>
+            </div>
+<pre id="gasCodeBlock" class="overflow-x-auto leading-relaxed font-mono text-[11px] text-emerald-300">function doPost(e) {
+  try {
+    var data = JSON.parse(e.postData.contents);
+    var serverTime = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd-MMM-yyyy hh:mm:ss a') + ' IST';
+    if (data.type === 'email') {
+      var recipients = (data.recipients || []).join(',');
+      if (recipients) {
+        MailApp.sendEmail({
+          to: recipients,
+          subject: data.subject || 'RAL Attendance Alert',
+          body: (data.body || '') + '\n\n[Google Server Verified: ' + serverTime + ']'
+        });
+      }
+    }
+    return ContentService.createTextOutput(JSON.stringify({ status: 'ok', serverTime: serverTime }))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ status: 'error', message: err.toString() }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}</pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Batch & Add Student Forms -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Add New Batch / Schedule (Online or Offline)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input type="text" id="newBatchCode" placeholder="Batch Code (RAL-AI-105)"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+            <input type="text" id="newBatchTiming" placeholder="Timing (14:00–16:00)"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+            <select id="newBatchMode"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600">
+              <option value="Online">Online</option>
+              <option value="Offline">Offline (In-Center)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="newBatchCourse" placeholder="Course Name (e.g., Generative AI)"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+            <input type="text" id="newBatchLocation" placeholder="Room / Meeting Link (e.g., Zoom / Lab 3)"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="newBatchTeacher" placeholder="Teacher Name"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+            <input type="email" id="newBatchTeacherEmail" placeholder="Teacher Email"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          </div>
+          <button type="button" onclick="addNewBatch()"
+            class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+            + Add Batch
+          </button>
+        </div>
+
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">Add Student &amp; Parent to Batch</h3>
+          <select id="newStudentBatchSelect"
+            class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600">
+          </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="newStudentName" placeholder="Student Full Name"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+            <input type="text" id="newStudentId" placeholder="Student ID (e.g., STU-109)"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          </div>
+          <input type="email" id="newStudentEmail" placeholder="Student Email"
+            class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input type="text" id="newParentName" placeholder="Parent / Guardian Name"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+            <input type="email" id="newParentEmail" placeholder="Parent Email"
+              class="bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-ral-600" />
+          </div>
+          <button type="button" onclick="addNewStudent()"
+            class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+            + Add Student
+          </button>
+        </div>
+      </div>
+
+      <!-- Directory Overview & Reset -->
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Active Batches, Faculty &amp; Student/Parent Directory</h3>
+            <p class="text-xs text-slate-500">All schedules, locked timestamps, and audit hashes are persisted locally.</p>
+          </div>
+          <button type="button" onclick="openResetModal()"
+            class="px-3.5 py-2 rounded-lg border border-ral-600 text-ral-600 hover:bg-ral-50 text-xs font-semibold transition-colors">
+            Reset Demo Data
+          </button>
+        </div>
+        <div id="directoryList" class="space-y-4"></div>
+      </div>
+    </section>
+
+  </main>
+  </div> <!-- End #appShell -->
+
+  <!-- ===================================================================== -->
+  <!-- EMAIL PREVIEW & FALLBACK MODAL                                        -->
+  <!-- ===================================================================== -->
+  <div id="emailPreviewModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full shadow-xl overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-6 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+            </svg>
+          </span>
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">1-Click Broadcast Email Dispatched</h3>
+            <p id="modalDeliveryMode" class="text-xs text-slate-500">Logged &amp; Mailto triggered</p>
+          </div>
+        </div>
+        <button onclick="closeEmailModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 overflow-y-auto space-y-4 text-sm">
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">To (All Collected Recipients)</p>
+          <div id="modalRecipients" class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs text-slate-800 break-words font-mono"></div>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Subject</p>
+          <div id="modalSubject" class="bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-xs font-semibold text-slate-900"></div>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1">Email Body</p>
+          <pre id="modalBody" class="bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs text-slate-800 whitespace-pre-wrap font-sans leading-relaxed"></pre>
+        </div>
+      </div>
+
+      <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-end gap-2">
+        <button type="button" onclick="copyCurrentModalEmail()"
+          class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors">
+          Copy Email Text
+        </button>
+        <a id="modalMailtoBtn" href="#"
+          class="px-4 py-2 rounded-lg bg-ral-600 hover:bg-ral-700 text-white text-xs font-semibold transition-colors">
+          Open in Email Client
+        </a>
+        <button type="button" onclick="closeEmailModal()"
+          class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- RESET CONFIRMATION MODAL                                              -->
+  <!-- ===================================================================== -->
+  <div id="resetConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-slate-900">Reset All Demo Data?</h3>
+      <p class="text-sm text-slate-600">
+        This will restore the default Red Apple Learning Online &amp; Offline batches, clear all locked login timestamps, and reset the audit &amp; email logs.
+      </p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="closeResetModal()"
+          class="px-4 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-sm font-semibold">
+          Cancel
+        </button>
+        <button type="button" onclick="confirmResetDemoData()"
+          class="px-4 py-2 rounded-lg bg-ral-600 hover:bg-ral-700 text-white text-sm font-semibold">
+          Yes, Reset Data
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC (SERVER TIME SYNC + SHA-256 AUDIT + BROADCAST)      -->
+  <!-- ===================================================================== -->
+  <script>
+    const STORAGE_KEY = 'ral_online_attendance_v2_tamperproof';
+    const SESSION_KEY = 'ral_active_user_v1';
+
+    // Strict Role-Based Tab Permissions
+    const ROLE_TABS = {
+      ADMIN: ['monitor', 'audit', 'setup'],
+      FACULTY: ['teacher'],
+      STUDENT: ['student']
+    };
+
+    let selectedLoginRole = 'ADMIN';
+    let currentUser = null;
+
+    // =========================================================================
+    // ROLE-BASED AUTHENTICATION & ACCESS CONTROL
+    // =========================================================================
+    function selectLoginRole(role) {
+      selectedLoginRole = role;
+      ['ADMIN', 'FACULTY', 'STUDENT'].forEach(r => {
+        const btn = document.getElementById('loginRole-' + r);
+        if (!btn) return;
+        if (r === role) {
+          btn.className = 'py-3 text-center transition-colors border-b-2 border-ral-600 text-ral-600 bg-white';
+        } else {
+          btn.className = 'py-3 text-center transition-colors border-b-2 border-transparent text-slate-600 hover:text-slate-900';
+        }
+      });
+
+      const label = document.getElementById('loginIdLabel');
+      const input = document.getElementById('loginIdentifier');
+      const errEl = document.getElementById('loginErrorMsg');
+      errEl.classList.add('hidden');
+
+      if (role === 'ADMIN') {
+        label.textContent = 'Admin / CEO Email';
+        input.placeholder = appState.settings.adminEmail || 'admin@redapplelearning.in';
+      } else if (role === 'FACULTY') {
+        label.textContent = 'Faculty Email';
+        input.placeholder = 'arjun.chatterjee@redapplelearning.in';
+      } else {
+        label.textContent = 'Student ID or Email';
+        input.placeholder = 'STU-101 or rohan.sen@student.ral.in';
+      }
+    }
+
+    function fillDemoCredentials(role) {
+      selectLoginRole(role);
+      const idInput = document.getElementById('loginIdentifier');
+      const pwInput = document.getElementById('loginPassword');
+      if (role === 'ADMIN') {
+        idInput.value = appState.settings.adminEmail || 'admin@redapplelearning.in';
+        pwInput.value = 'admin123';
+      } else if (role === 'FACULTY') {
+        idInput.value = appState.batches[0]?.teacherEmail || 'arjun.chatterjee@redapplelearning.in';
+        pwInput.value = 'faculty123';
+      } else {
+        idInput.value = appState.batches[0]?.students[0]?.id || 'STU-101';
+        pwInput.value = 'student123';
+      }
+    }
+
+    function handleLoginSubmit(event) {
+      event.preventDefault();
+      const identifier = document.getElementById('loginIdentifier').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value.trim();
+      const errEl = document.getElementById('loginErrorMsg');
+      errEl.classList.add('hidden');
+
+      let authenticatedUser = null;
+
+      if (selectedLoginRole === 'ADMIN') {
+        const adminEmail = (appState.settings.adminEmail || 'admin@redapplelearning.in').toLowerCase();
+        const ceoEmail = (appState.settings.ceoEmail || 'ceo@redapplelearning.in').toLowerCase();
+        if ((identifier === adminEmail || identifier === ceoEmail) && password === 'admin123') {
+          authenticatedUser = {
+            role: 'ADMIN',
+            name: identifier === ceoEmail ? 'RAL CEO' : 'RAL Admin',
+            email: identifier,
+            id: identifier === ceoEmail ? 'CEO-01' : 'ADM-01'
+          };
+        }
+      } else if (selectedLoginRole === 'FACULTY') {
+        const facultyBatch = appState.batches.find(b => b.teacherEmail.toLowerCase() === identifier);
+        if (facultyBatch && password === 'faculty123') {
+          authenticatedUser = {
+            role: 'FACULTY',
+            name: facultyBatch.teacherName,
+            email: facultyBatch.teacherEmail,
+            id: facultyBatch.teacherEmail
+          };
+        }
+      } else if (selectedLoginRole === 'STUDENT') {
+        for (const batch of appState.batches) {
+          const stu = batch.students.find(
+            s => s.id.toLowerCase() === identifier || s.email.toLowerCase() === identifier
+          );
+          if (stu && password === 'student123') {
+            authenticatedUser = {
+              role: 'STUDENT',
+              name: stu.name,
+              email: stu.email,
+              id: stu.id,
+              batchId: batch.id
+            };
+            break;
+          }
+        }
+      }
+
+      if (!authenticatedUser) {
+        errEl.textContent = `Invalid ${selectedLoginRole} credentials. Use the Quick Demo buttons below or check your directory email/ID.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      currentUser = authenticatedUser;
+      try {
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(currentUser));
+      } catch (e) {}
+
+      applyRoleAccess();
+      showToast(`Signed in as ${currentUser.name} (${currentUser.role})`);
+    }
+
+    function applyRoleAccess() {
+      if (!currentUser) {
+        document.getElementById('authScreen').classList.remove('hidden');
+        document.getElementById('appShell').classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appShell').classList.remove('hidden');
+
+      document.getElementById('userDisplayName').textContent = currentUser.name;
+      document.getElementById('userRoleBadge').textContent = `${currentUser.role} PORTAL`;
+
+      const allowedTabs = ROLE_TABS[currentUser.role] || [];
+      ['monitor', 'teacher', 'student', 'audit', 'setup'].forEach(tabId => {
+        const tabBtn = document.getElementById('tab-' + tabId);
+        if (!tabBtn) return;
+        if (allowedTabs.includes(tabId)) {
+          tabBtn.classList.remove('hidden');
+        } else {
+          tabBtn.classList.add('hidden');
+        }
+      });
+
+      // Open the default allowed tab for the user's role
+      switchTab(allowedTabs[0]);
+    }
+
+    function logoutUser() {
+      currentUser = null;
+      try {
+        sessionStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
+      document.getElementById('loginPassword').value = '';
+      applyRoleAccess();
+      showToast('Signed out successfully.', 'info');
+    }
+
+    // =========================================================================
+    // AUTHORITATIVE NETWORK TIME & ANTI-TAMPER ENGINE
+    // =========================================================================
+    const timeAuthority = {
+      synced: false,
+      source: 'Local Clock (Syncing...)',
+      anchorServerEpochMs: Date.now(),
+      anchorPerfNow: performance.now(),
+      driftSeconds: 0,
+      tamperSuspected: false
+    };
+
+    /**
+     * Fetches authoritative UTC/IST time from public time APIs and anchors it to
+     * performance.now() (a monotonic timer immune to OS clock edits mid-session).
+     */
+    async function syncServerTime(manualTrigger = false) {
+      const endpoints = [
+        {
+          name: 'Server IST (TimeAPI)',
+          url: 'https://timeapi.io/api/time/current/zone?timeZone=Asia/Kolkata',
+          parse: (data) => {
+            // timeapi returns dateTime without offset; append +05:30 for IST
+            if (data && data.dateTime) return new Date(data.dateTime + '+05:30').getTime();
+            return null;
+          }
+        },
+        {
+          name: 'Server IST (WorldTimeAPI)',
+          url: 'https://worldtimeapi.org/api/timezone/Asia/Kolkata',
+          parse: (data) => (data && data.unixtime ? data.unixtime * 1000 : null)
+        }
+      ];
+
+      let fetchedEpoch = null;
+      let usedSource = '';
+
+      for (const ep of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 4500);
+          const t0 = performance.now();
+          const res = await fetch(ep.url, { cache: 'no-store', signal: controller.signal });
+          clearTimeout(timeoutId);
+          if (res.ok) {
+            const json = await res.json();
+            const parsed = ep.parse(json);
+            if (parsed && !isNaN(parsed)) {
+              const rttHalf = (performance.now() - t0) / 2;
+              fetchedEpoch = parsed + rttHalf;
+              usedSource = ep.name;
+              break;
+            }
+          }
+        } catch (err) {
+          // Try next endpoint gracefully
+        }
+      }
+
+      if (fetchedEpoch) {
+        timeAuthority.synced = true;
+        timeAuthority.source = usedSource;
+        timeAuthority.anchorServerEpochMs = fetchedEpoch;
+        timeAuthority.anchorPerfNow = performance.now();
+        checkClockDrift();
+        if (manualTrigger) showToast('Authoritative Server IST time synced.');
+      } else {
+        timeAuthority.synced = false;
+        timeAuthority.source = 'Offline Local Fallback (Unverified)';
+        timeAuthority.anchorServerEpochMs = Date.now();
+        timeAuthority.anchorPerfNow = performance.now();
+        if (manualTrigger) showToast('Offline mode: Unable to reach time server. Using monotonic fallback.', 'info');
+      }
+      updateClockUI();
+    }
+
+    /**
+     * Returns the current authoritative epoch ms using monotonic performance.now()
+     * so changing the laptop/phone clock after page load cannot alter timestamps.
+     */
+    function getAuthoritativeEpochMs() {
+      const elapsed = performance.now() - timeAuthority.anchorPerfNow;
+      return Math.round(timeAuthority.anchorServerEpochMs + elapsed);
+    }
+
+    /**
+     * Detects if the user's device clock deviates from authoritative server time by > 60 seconds.
+     */
+    function checkClockDrift() {
+      if (!timeAuthority.synced) {
+        timeAuthority.driftSeconds = 0;
+        timeAuthority.tamperSuspected = false;
+        return;
+      }
+      const authNow = getAuthoritativeEpochMs();
+      const deviceNow = Date.now();
+      const diffSec = Math.round((deviceNow - authNow) / 1000);
+      timeAuthority.driftSeconds = diffSec;
+      timeAuthority.tamperSuspected = Math.abs(diffSec) > 60;
+    }
+
+    function formatISTFull(epochMs) {
+      return new Date(epochMs).toLocaleString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      }) + ' IST';
+    }
+
+    function formatISTTimeOnly(epochMs) {
+      return new Date(epochMs).toLocaleTimeString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      }) + ' IST';
+    }
+
+    function getVerifiedTimestampPackage() {
+      checkClockDrift();
+      const epochMs = getAuthoritativeEpochMs();
+      return {
+        epochMs,
+        iso: new Date(epochMs).toISOString(),
+        fullIST: formatISTFull(epochMs),
+        shortIST: formatISTTimeOnly(epochMs),
+        source: timeAuthority.synced ? 'Server-Verified' : 'Local Fallback',
+        driftFlag: timeAuthority.tamperSuspected ? `Clock Drift (${timeAuthority.driftSeconds}s)` : 'Verified OK'
+      };
+    }
+
+    function updateClockUI() {
+      checkClockDrift();
+      const epochMs = getAuthoritativeEpochMs();
+      const clockEl = document.getElementById('istClock');
+      const sourceEl = document.getElementById('clockSourceLabel');
+      const dotEl = document.getElementById('clockDot');
+      const banner = document.getElementById('clockTamperBanner');
+      const bannerText = document.getElementById('clockTamperText');
+
+      if (clockEl) clockEl.textContent = formatISTFull(epochMs);
+
+      if (timeAuthority.synced) {
+        if (timeAuthority.tamperSuspected) {
+          dotEl.className = 'w-2 h-2 rounded-full bg-ral-600 animate-ping';
+          sourceEl.textContent = `Server IST Locked • Device Clock Off by ${timeAuthority.driftSeconds}s`;
+          sourceEl.className = 'text-[10px] font-semibold text-ral-600';
+          banner.classList.remove('hidden');
+          bannerText.textContent = `Device clock tampering/mismatch detected (${timeAuthority.driftSeconds}s off from Server IST). All attendance punches are strictly locked to Server IST and flagged in the audit report.`;
+        } else {
+          dotEl.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          sourceEl.textContent = `${timeAuthority.source} • Tamper-Protected`;
+          sourceEl.className = 'text-[10px] font-medium text-emerald-700';
+          banner.classList.add('hidden');
+        }
+      } else {
+        dotEl.className = 'w-2 h-2 rounded-full bg-amber-500';
+        sourceEl.textContent = timeAuthority.source;
+        sourceEl.className = 'text-[10px] font-medium text-amber-700';
+        banner.classList.add('hidden');
+      }
+    }
+
+    // =========================================================================
+    // SHA-256 CRYPTOGRAPHIC AUDIT HASHING
+    // =========================================================================
+    async function computeSHA256(message) {
+      try {
+        if (window.crypto && window.crypto.subtle) {
+          const msgBuffer = new TextEncoder().encode(message);
+          const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+          const hashArray = Array.from(new Uint8Array(hashBuffer));
+          return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 16).toUpperCase();
+        }
+      } catch (e) {
+        // Fallback deterministic hash for non-HTTPS local file contexts
+      }
+      let h = 2166136261;
+      for (let i = 0; i < message.length; i++) {
+        h ^= message.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return ('FNV' + (h >>> 0).toString(16).padStart(8, '0') + message.length.toString(16)).toUpperCase();
+    }
+
+    async function appendAuditRecord({ batchId, mode, userId, userName, role, action, tsPkg }) {
+      const prevHash = appState.auditLogs.length > 0 ? appState.auditLogs[0].hash : 'GENESIS';
+      const payload = `${batchId}|${mode}|${userId}|${role}|${action}|${tsPkg.iso}|${tsPkg.source}|${tsPkg.driftFlag}|${prevHash}`;
+      const hash = await computeSHA256(payload);
+
+      const entry = {
+        id: 'AUD-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        timestampIST: tsPkg.fullIST,
+        iso: tsPkg.iso,
+        batchId,
+        mode,
+        userId,
+        userName,
+        role,
+        action,
+        source: tsPkg.source,
+        driftFlag: tsPkg.driftFlag,
+        prevHash,
+        hash
+      };
+
+      appState.auditLogs.unshift(entry);
+      saveState();
+      return entry;
+    }
+
+    async function verifyAuditChain() {
+      if (appState.auditLogs.length === 0) {
+        showToast('No audit records to verify yet.', 'info');
+        return;
+      }
+      // Logs are stored newest-first, so verify from oldest to newest
+      const chronological = [...appState.auditLogs].reverse();
+      let expectedPrev = 'GENESIS';
+      let valid = true;
+
+      for (const rec of chronological) {
+        if (rec.prevHash !== expectedPrev) {
+          valid = false;
+          break;
+        }
+        const payload = `${rec.batchId}|${rec.mode}|${rec.userId}|${rec.role}|${rec.action}|${rec.iso}|${rec.source}|${rec.driftFlag}|${rec.prevHash}`;
+        const recomputed = await computeSHA256(payload);
+        if (recomputed !== rec.hash) {
+          valid = false;
+          break;
+        }
+        expectedPrev = rec.hash;
+      }
+
+      if (valid) {
+        showToast(`Audit Integrity Verified: All ${chronological.length} timestamp records are untampered.`);
+      } else {
+        showToast('WARNING: Audit hash chain mismatch detected! Data may have been modified manually.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // DEFAULT DATASET (ONLINE & OFFLINE BATCHES)
+    // =========================================================================
+    function getDefaultState() {
+      return {
+        settings: {
+          adminEmail: 'admin@redapplelearning.in',
+          ceoEmail: 'ceo@redapplelearning.in',
+          webhookUrl: ''
+        },
+        batches: [
+          {
+            id: 'RAL-GD-101',
+            course: 'Game Design & Unity',
+            mode: 'Offline',
+            location: 'Salt Lake Campus — Lab 2',
+            timing: '10:00–12:00',
+            teacherName: 'Arjun Chatterjee',
+            teacherEmail: 'arjun.chatterjee@redapplelearning.in',
+            teacherStatus: 'Pending',
+            teacherLoginTime: '',
+            teacherLogoutTime: '',
+            teacherLoginLocked: false,
+            teacherLogoutLocked: false,
+            teacherHash: '',
+            classStatus: 'Scheduled',
+            remarks: '',
+            lastUpdated: 'Not updated yet',
+            students: [
+              { id: 'STU-101', name: 'Rohan Sen', email: 'rohan.sen@student.ral.in', parentName: 'Subrata Sen', parentEmail: 'subrata.sen@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-102', name: 'Ananya Roy', email: 'ananya.roy@student.ral.in', parentName: 'Debashis Roy', parentEmail: 'debashis.roy@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-103', name: 'Vikram Das', email: 'vikram.das@student.ral.in', parentName: 'Sujata Das', parentEmail: 'sujata.das@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-104', name: 'Meera Nair', email: 'meera.nair@student.ral.in', parentName: 'Rajesh Nair', parentEmail: 'rajesh.nair@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' }
+            ]
+          },
+          {
+            id: 'RAL-FS-102',
+            course: 'Full Stack Web Dev',
+            mode: 'Online',
+            location: 'Google Meet — Room FS-102',
+            timing: '12:30–14:30',
+            teacherName: 'Priya Mukherjee',
+            teacherEmail: 'priya.mukherjee@redapplelearning.in',
+            teacherStatus: 'Pending',
+            teacherLoginTime: '',
+            teacherLogoutTime: '',
+            teacherLoginLocked: false,
+            teacherLogoutLocked: false,
+            teacherHash: '',
+            classStatus: 'Scheduled',
+            remarks: '',
+            lastUpdated: 'Not updated yet',
+            students: [
+              { id: 'STU-201', name: 'Siddharth Bose', email: 'siddharth.bose@student.ral.in', parentName: 'Amitava Bose', parentEmail: 'amitava.bose@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-202', name: 'Ishita Verma', email: 'ishita.verma@student.ral.in', parentName: 'Rakesh Verma', parentEmail: 'rakesh.verma@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-203', name: 'Devansh Sharma', email: 'devansh.sharma@student.ral.in', parentName: 'Neelam Sharma', parentEmail: 'neelam.sharma@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-204', name: 'Tanvi Kulkarni', email: 'tanvi.kulkarni@student.ral.in', parentName: 'Prakash Kulkarni', parentEmail: 'prakash.kulkarni@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' }
+            ]
+          },
+          {
+            id: 'RAL-UX-103',
+            course: 'UI/UX Product Design',
+            mode: 'Online',
+            location: 'Zoom Live — Room UX-103',
+            timing: '15:00–17:00',
+            teacherName: 'Ritwik Banerjee',
+            teacherEmail: 'ritwik.banerjee@redapplelearning.in',
+            teacherStatus: 'Pending',
+            teacherLoginTime: '',
+            teacherLogoutTime: '',
+            teacherLoginLocked: false,
+            teacherLogoutLocked: false,
+            teacherHash: '',
+            classStatus: 'Scheduled',
+            remarks: '',
+            lastUpdated: 'Not updated yet',
+            students: [
+              { id: 'STU-301', name: 'Neha Dutta', email: 'neha.dutta@student.ral.in', parentName: 'Kalyan Dutta', parentEmail: 'kalyan.dutta@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-302', name: 'Aarav Mehta', email: 'aarav.mehta@student.ral.in', parentName: 'Sanjay Mehta', parentEmail: 'sanjay.mehta@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-303', name: 'Sanya Kapoor', email: 'sanya.kapoor@student.ral.in', parentName: 'Ritu Kapoor', parentEmail: 'ritu.kapoor@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' }
+            ]
+          },
+          {
+            id: 'RAL-3D-104',
+            course: '3D Animation & VFX',
+            mode: 'Offline',
+            location: 'Salt Lake Campus — Studio A',
+            timing: '17:30–19:30',
+            teacherName: 'Sohini Sengupta',
+            teacherEmail: 'sohini.sengupta@redapplelearning.in',
+            teacherStatus: 'Pending',
+            teacherLoginTime: '',
+            teacherLogoutTime: '',
+            teacherLoginLocked: false,
+            teacherLogoutLocked: false,
+            teacherHash: '',
+            classStatus: 'Scheduled',
+            remarks: '',
+            lastUpdated: 'Not updated yet',
+            students: [
+              { id: 'STU-401', name: 'Karan Malhotra', email: 'karan.malhotra@student.ral.in', parentName: 'Vivek Malhotra', parentEmail: 'vivek.malhotra@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-402', name: 'Diya Saha', email: 'diya.saha@student.ral.in', parentName: 'Anirban Saha', parentEmail: 'anirban.saha@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' },
+              { id: 'STU-403', name: 'Pranav Joshi', email: 'pranav.joshi@student.ral.in', parentName: 'Meenakshi Joshi', parentEmail: 'meenakshi.joshi@example.com', status: 'Pending', loginTime: '', loginLocked: false, hash: '' }
+            ]
+          }
+        ],
+        auditLogs: [],
+        emailLogs: []
+      };
+    }
+
+    let appState = loadState();
+    let currentModalEmailData = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return JSON.parse(raw);
+      } catch (e) {
+        console.error('State load error:', e);
+      }
+      const def = getDefaultState();
+      saveState(def);
+      return def;
+    }
+
+    function saveState(stateToSave = appState) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stateToSave));
+      } catch (e) {
+        console.error('State save error:', e);
+      }
+    }
+
+    // =========================================================================
+    // NAVIGATION, HELPERS & TOASTS
+    // =========================================================================
+    function switchTab(tabId) {
+      if (currentUser) {
+        const allowed = ROLE_TABS[currentUser.role] || [];
+        if (!allowed.includes(tabId)) {
+          showToast('Access restricted for your role.', 'error');
+          return;
+        }
+      }
+
+      document.querySelectorAll('.tab-view').forEach(v => v.classList.add('hidden'));
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.classList.remove('tab-active');
+        btn.classList.add('text-slate-600');
+      });
+
+      const activeView = document.getElementById('view-' + tabId);
+      const activeBtn = document.getElementById('tab-' + tabId);
+      if (activeView) activeView.classList.remove('hidden');
+      if (activeBtn) {
+        activeBtn.classList.add('tab-active');
+        activeBtn.classList.remove('text-slate-600');
+      }
+
+      if (tabId === 'monitor') renderMonitor();
+      if (tabId === 'teacher') renderTeacherPortal();
+      if (tabId === 'student') renderStudentPortal();
+      if (tabId === 'audit') renderAuditAndEmailTab();
+      if (tabId === 'setup') renderSetupTab();
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      const colors = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        error: 'bg-ral-700 text-white border-ral-600',
+        info: 'bg-blue-700 text-white border-blue-500'
+      };
+      toast.className = `pointer-events-auto border-l-4 ${colors[type] || colors.success} px-4 py-3 rounded-lg shadow-lg text-xs sm:text-sm font-medium max-w-sm transition-all`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 3800);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function getStatusPillHTML(status) {
+      const map = {
+        'On-Time': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'Present': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        'Delayed': 'bg-amber-50 text-amber-700 border-amber-200',
+        'Late': 'bg-amber-50 text-amber-700 border-amber-200',
+        'Absent': 'bg-ral-50 text-ral-700 border-ral-100',
+        'Teacher Absent': 'bg-ral-50 text-ral-700 border-ral-100',
+        'Early Completion': 'bg-blue-50 text-blue-700 border-blue-200',
+        'Postponed': 'bg-blue-50 text-blue-700 border-blue-200',
+        'Scheduled': 'bg-slate-100 text-slate-700 border-slate-200',
+        'Pending': 'bg-slate-100 text-slate-600 border-slate-200'
+      };
+      const cls = map[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+      return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}">${escapeHtml(status)}</span>`;
+    }
+
+    function getModeBadgeHTML(mode) {
+      if (mode === 'Online') {
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Online</span>`;
+      }
+      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-teal-50 text-teal-700 border border-teal-200">Offline</span>`;
+    }
+
+    // =========================================================================
+    // TAB 1: LIVE CLASS MONITOR
+    // =========================================================================
+    function renderMonitor() {
+      const search = (document.getElementById('monitorSearch')?.value || '').toLowerCase().trim();
+      const modeFilter = document.getElementById('monitorModeFilter')?.value || 'ALL';
+      const statusFilter = document.getElementById('monitorStatusFilter')?.value || 'ALL';
+
+      let onTimeCount = 0;
+      let delayedPostponedCount = 0;
+      let absencesCount = 0;
+      let onlineCount = 0;
+      let offlineCount = 0;
+
+      appState.batches.forEach(b => {
+        if (b.mode === 'Online') onlineCount++; else offlineCount++;
+        if (b.classStatus === 'On-Time') onTimeCount++;
+        if (b.classStatus === 'Delayed' || b.classStatus === 'Postponed') delayedPostponedCount++;
+        if (b.teacherStatus === 'Absent' || b.classStatus === 'Teacher Absent') absencesCount++;
+        b.students.forEach(s => {
+          if (s.status === 'Absent') absencesCount++;
+        });
+      });
+
+      document.getElementById('kpi-scheduled').textContent = appState.batches.length;
+      document.getElementById('kpi-modes-sub').textContent = `${onlineCount} Online • ${offlineCount} Offline`;
+      document.getElementById('kpi-ontime').textContent = onTimeCount;
+      document.getElementById('kpi-delayed').textContent = delayedPostponedCount;
+      document.getElementById('kpi-absences').textContent = absencesCount;
+      document.getElementById('kpi-punches').textContent = appState.auditLogs.length;
+      document.getElementById('logCountBadge').textContent = appState.auditLogs.length + appState.emailLogs.length;
+
+      const filtered = appState.batches.filter(b => {
+        const matchesMode = modeFilter === 'ALL' || b.mode === modeFilter;
+        const matchesStatus = statusFilter === 'ALL' || b.classStatus === statusFilter;
+        const matchesSearch = !search ||
+          b.id.toLowerCase().includes(search) ||
+          b.course.toLowerCase().includes(search) ||
+          b.teacherName.toLowerCase().includes(search);
+        return matchesMode && matchesStatus && matchesSearch;
+      });
+
+      const tbody = document.getElementById('monitorTableBody');
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-500 text-sm">No classes match your filter criteria.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(b => {
+        const total = b.students.length;
+        const present = b.students.filter(s => s.status === 'Present' || s.status === 'Late').length;
+        const absent = b.students.filter(s => s.status === 'Absent').length;
+        return `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="px-4 py-3.5">
+              <div class="flex items-center gap-1.5">
+                <span class="font-bold text-slate-900">${escapeHtml(b.id)}</span>
+                ${getModeBadgeHTML(b.mode)}
+              </div>
+              <div class="text-xs text-slate-600 mt-0.5">${escapeHtml(b.course)}</div>
+              <div class="text-[11px] text-slate-400">${escapeHtml(b.location || '')}</div>
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <div class="font-medium text-slate-800">${escapeHtml(b.timing)}</div>
+              <div class="text-[11px] ${b.teacherLoginTime ? 'text-emerald-700 font-semibold' : 'text-slate-400'} mt-0.5 tabular-nums">
+                In: ${escapeHtml(b.teacherLoginTime || 'Not Clocked In')}
+              </div>
+              ${b.teacherLogoutTime ? `<div class="text-[11px] text-blue-700 font-semibold tabular-nums">Out: ${escapeHtml(b.teacherLogoutTime)}</div>` : ''}
+            </td>
+            <td class="px-4 py-3.5">
+              <div class="font-medium text-slate-900">${escapeHtml(b.teacherName)}</div>
+              <div class="text-xs text-slate-500">${escapeHtml(b.teacherEmail)}</div>
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">${getStatusPillHTML(b.teacherStatus)}</td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              <div class="font-semibold text-slate-800">${present}/${total} Logged In</div>
+              ${absent > 0 ? `<div class="text-xs text-ral-600 font-medium">${absent} Absent</div>` : `<div class="text-xs text-slate-400">0 Absent</div>`}
+            </td>
+            <td class="px-4 py-3.5 whitespace-nowrap">
+              ${getStatusPillHTML(b.classStatus)}
+              ${b.remarks ? `<div class="text-[11px] text-slate-500 mt-1 max-w-[180px] truncate" title="${escapeHtml(b.remarks)}">${escapeHtml(b.remarks)}</div>` : ''}
+            </td>
+            <td class="no-print px-4 py-3.5 whitespace-nowrap text-right">
+              <button type="button" onclick="quickSendAdminAlert('${escapeHtml(b.id)}')"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-ral-50 hover:bg-ral-600 text-ral-700 hover:text-white border border-ral-100 text-xs font-semibold transition-colors">
+                Send Alert
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function quickSendAdminAlert(batchId) {
+      const batch = appState.batches.find(b => b.id === batchId);
+      if (!batch) return;
+      const absentStudents = batch.students.filter(s => s.status === 'Absent');
+      const eventType = batch.classStatus !== 'Scheduled' ? batch.classStatus : 'Schedule Status Update';
+      triggerBroadcastEmail({
+        batch,
+        eventType,
+        reporter: 'RAL Admin / Leadership Monitor',
+        remarks: batch.remarks || 'Status update broadcast triggered from Live Class Monitor.',
+        classWide: true,
+        affectedStudents: absentStudents
+      });
+    }
+
+    // =========================================================================
+    // DOWNLOADABLE REPORTS (FULL ATTENDANCE CSV & AUDIT LOG CSV)
+    // =========================================================================
+    function downloadCSVFile(filename, rows) {
+      const csvContent = rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportAttendanceCSV() {
+      const tsPkg = getVerifiedTimestampPackage();
+      const headers = [
+        'Report Generated (IST)', 'Batch ID', 'Class Mode', 'Course', 'Location / Link',
+        'Scheduled Timing (IST)', 'Faculty Name', 'Teacher Status',
+        'Teacher Login Timestamp (IST)', 'Teacher Logout Timestamp (IST)', 'Teacher Audit Hash',
+        'Class Status', 'Student ID', 'Student Name', 'Student Status',
+        'Student Login Timestamp (IST)', 'Student Audit Hash',
+        'Parent Name', 'Parent Email', 'Remarks'
+      ];
+      const rows = [headers];
+
+      appState.batches.forEach(b => {
+        b.students.forEach(s => {
+          rows.push([
+            tsPkg.fullIST, b.id, b.mode, b.course, b.location || '',
+            b.timing, b.teacherName, b.teacherStatus,
+            b.teacherLoginTime || 'Not Clocked In', b.teacherLogoutTime || 'Not Clocked Out', b.teacherHash || '—',
+            b.classStatus, s.id, s.name, s.status,
+            s.loginTime || 'Not Logged In', s.hash || '—',
+            s.parentName, s.parentEmail, b.remarks || ''
+          ]);
+        });
+      });
+
+      const dateStr = new Date(tsPkg.epochMs).toISOString().slice(0, 10);
+      downloadCSVFile(`RAL_Verified_Attendance_Report_${dateStr}.csv`, rows);
+      showToast('Downloadable Timestamped Attendance Report (CSV) saved.');
+    }
+
+    function exportAuditCSV() {
+      const headers = ['Audit ID', 'Verified IST Timestamp', 'ISO UTC', 'Batch ID', 'Mode', 'User ID', 'User Name', 'Role', 'Action', 'Time Source', 'Clock Integrity', 'Previous Hash', 'SHA-256 Hash'];
+      const rows = [headers];
+      appState.auditLogs.forEach(a => {
+        rows.push([
+          a.id, a.timestampIST, a.iso, a.batchId, a.mode, a.userId,
+          a.userName, a.role, a.action, a.source, a.driftFlag, a.prevHash, a.hash
+        ]);
+      });
+      const dateStr = new Date(getAuthoritativeEpochMs()).toISOString().slice(0, 10);
+      downloadCSVFile(`RAL_TamperProof_Audit_Trail_${dateStr}.csv`, rows);
+      showToast('Tamper-Proof Audit Trail CSV downloaded.');
+    }
+
+    // =========================================================================
+    // TAB 2: TEACHER PORTAL (LOCKED SERVER-VERIFIED PUNCHES)
+    // =========================================================================
+    let currentTeacherBatchId = null;
+
+    function renderTeacherPortal() {
+      const select = document.getElementById('teacherBatchSelect');
+      const visibleBatches = (currentUser && currentUser.role === 'FACULTY')
+        ? appState.batches.filter(b => b.teacherEmail.toLowerCase() === currentUser.email.toLowerCase())
+        : appState.batches;
+
+      const prevVal = select.value || (visibleBatches[0] ? visibleBatches[0].id : '');
+      select.innerHTML = visibleBatches.map(b =>
+        `<option value="${escapeHtml(b.id)}">[${escapeHtml(b.mode)}] ${escapeHtml(b.id)} — ${escapeHtml(b.course)} (${escapeHtml(b.timing)})</option>`
+      ).join('');
+      if (visibleBatches.some(b => b.id === prevVal)) select.value = prevVal;
+      loadTeacherBatch();
+    }
+
+    function loadTeacherBatch() {
+      const batchId = document.getElementById('teacherBatchSelect').value;
+      currentTeacherBatchId = batchId;
+      const batch = appState.batches.find(b => b.id === batchId);
+      if (!batch) return;
+
+      document.getElementById('teacherAssignedName').textContent = batch.teacherName;
+      document.getElementById('teacherAssignedEmail').textContent = batch.teacherEmail;
+      document.getElementById('teacherModeBadge').innerHTML = getModeBadgeHTML(batch.mode);
+      document.getElementById('teacherScheduledTime').textContent = batch.timing + ' IST';
+      document.getElementById('teacherLocationText').textContent = batch.location || '';
+      document.getElementById('teacherLastUpdated').textContent = 'Last updated: ' + (batch.lastUpdated || 'Not updated yet');
+      document.getElementById('teacherClassStatus').value = batch.classStatus || 'Scheduled';
+      document.getElementById('teacherRemarks').value = batch.remarks || '';
+
+      // Locked Login & Logout Display
+      document.getElementById('teacherLoginTimeDisplay').textContent = batch.teacherLoginTime || 'Not Clocked In';
+      document.getElementById('teacherLogoutTimeDisplay').textContent = batch.teacherLogoutTime || 'Not Clocked Out';
+
+      const btnIn = document.getElementById('btnTeacherClockIn');
+      const btnOut = document.getElementById('btnTeacherClockOut');
+
+      btnIn.disabled = !!batch.teacherLoginLocked;
+      btnIn.textContent = batch.teacherLoginLocked ? 'Login Locked ✓' : 'Clock In (Login)';
+      btnOut.disabled = !batch.teacherLoginLocked || !!batch.teacherLogoutLocked;
+      btnOut.textContent = batch.teacherLogoutLocked ? 'Logout Locked ✓' : 'Clock Out (End)';
+
+      renderTeacherRoster(batch);
+      updateTeacherBroadcastHint();
+    }
+
+    async function teacherClockIn() {
+      const batch = appState.batches.find(b => b.id === currentTeacherBatchId);
+      if (!batch || batch.teacherLoginLocked) return;
+
+      const tsPkg = getVerifiedTimestampPackage();
+      batch.teacherLoginTime = tsPkg.fullIST;
+      batch.teacherLoginLocked = true;
+      batch.teacherStatus = 'Present';
+      if (batch.classStatus === 'Scheduled') batch.classStatus = 'On-Time';
+      batch.lastUpdated = tsPkg.shortIST;
+
+      const audit = await appendAuditRecord({
+        batchId: batch.id,
+        mode: batch.mode,
+        userId: batch.teacherEmail,
+        userName: batch.teacherName,
+        role: 'Teacher',
+        action: 'Teacher Login (Clock In)',
+        tsPkg
+      });
+      batch.teacherHash = audit.hash;
+      saveState();
+
+      loadTeacherBatch();
+      renderMonitor();
+      showToast(`Teacher Login locked at ${tsPkg.shortIST} (Hash: ${audit.hash})`);
+    }
+
+    async function teacherClockOut() {
+      const batch = appState.batches.find(b => b.id === currentTeacherBatchId);
+      if (!batch || !batch.teacherLoginLocked || batch.teacherLogoutLocked) return;
+
+      const tsPkg = getVerifiedTimestampPackage();
+      batch.teacherLogoutTime = tsPkg.fullIST;
+      batch.teacherLogoutLocked = true;
+      batch.lastUpdated = tsPkg.shortIST;
+
+      const audit = await appendAuditRecord({
+        batchId: batch.id,
+        mode: batch.mode,
+        userId: batch.teacherEmail,
+        userName: batch.teacherName,
+        role: 'Teacher',
+        action: 'Teacher Logout (Class End)',
+        tsPkg
+      });
+      saveState();
+
+      loadTeacherBatch();
+      renderMonitor();
+      showToast(`Class End / Logout locked at ${tsPkg.shortIST} (Hash: ${audit.hash})`);
+    }
+
+    async function markTeacherAbsent() {
+      const batch = appState.batches.find(b => b.id === currentTeacherBatchId);
+      if (!batch) return;
+      const tsPkg = getVerifiedTimestampPackage();
+      batch.teacherStatus = 'Absent';
+      batch.classStatus = 'Teacher Absent';
+      batch.lastUpdated = tsPkg.shortIST;
+
+      await appendAuditRecord({
+        batchId: batch.id,
+        mode: batch.mode,
+        userId: batch.teacherEmail,
+        userName: batch.teacherName,
+        role: 'Teacher',
+        action: 'Marked Teacher Absent',
+        tsPkg
+      });
+      saveState();
+      loadTeacherBatch();
+      renderMonitor();
+      showToast('Teacher marked Absent. Click "Save & Shoot 1-Click Broadcast Email" to notify everyone.', 'info');
+    }
+
+    function renderTeacherRoster(batch) {
+      const container = document.getElementById('teacherStudentRoster');
+      if (!batch.students.length) {
+        container.innerHTML = `<p class="text-xs text-slate-500">No students enrolled in this batch yet.</p>`;
+        return;
+      }
+
+      container.innerHTML = batch.students.map((s, idx) => {
+        const btnCls = (target) => {
+          if (s.status === target) {
+            if (target === 'Present') return 'bg-emerald-600 text-white border-emerald-600';
+            if (target === 'Late') return 'bg-amber-500 text-white border-amber-500';
+            if (target === 'Absent') return 'bg-ral-600 text-white border-ral-600';
+          }
+          return 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+        };
+        return `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-slate-200 bg-slate-50/50">
+            <div>
+              <div class="text-sm font-semibold text-slate-900 flex flex-wrap items-center gap-1.5">
+                ${escapeHtml(s.name)} <span class="text-xs font-normal text-slate-500">(${escapeHtml(s.id)})</span>
+                ${s.loginTime ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 tabular-nums">🔒 ${escapeHtml(s.loginTime)}</span>` : `<span class="text-[11px] text-slate-400">Not Logged In</span>`}
+              </div>
+              <div class="text-[11px] text-slate-500 mt-0.5">
+                Parent: ${escapeHtml(s.parentName)} (${escapeHtml(s.parentEmail)})
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="toggleStudentStatus(${idx}, 'Present')"
+                class="px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors ${btnCls('Present')}">Present</button>
+              <button type="button" onclick="toggleStudentStatus(${idx}, 'Late')"
+                class="px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors ${btnCls('Late')}">Late</button>
+              <button type="button" onclick="toggleStudentStatus(${idx}, 'Absent')"
+                class="px-3 py-1.5 rounded-md border text-xs font-semibold transition-colors ${btnCls('Absent')}">Absent</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function toggleStudentStatus(studentIndex, newStatus) {
+      const batch = appState.batches.find(b => b.id === currentTeacherBatchId);
+      if (!batch || !batch.students[studentIndex]) return;
+      const stu = batch.students[studentIndex];
+      const tsPkg = getVerifiedTimestampPackage();
+
+      stu.status = newStatus;
+      // Lock login timestamp on first Present/Late mark so it cannot be overwritten later
+      if ((newStatus === 'Present' || newStatus === 'Late') && !stu.loginLocked) {
+        stu.loginTime = tsPkg.fullIST;
+        stu.loginLocked = true;
+      }
+
+      const audit = await appendAuditRecord({
+        batchId: batch.id,
+        mode: batch.mode,
+        userId: stu.id,
+        userName: stu.name,
+        role: 'Student (Marked by Faculty)',
+        action: `Status: ${newStatus}`,
+        tsPkg
+      });
+      if (!stu.hash) stu.hash = audit.hash;
+      saveState();
+
+      renderTeacherRoster(batch);
+      updateTeacherBroadcastHint();
+      renderMonitor();
+    }
+
+    async function markAllUnmarkedPresent() {
+      const batch = appState.batches.find(b => b.id === currentTeacherBatchId);
+      if (!batch) return;
+      const tsPkg = getVerifiedTimestampPackage();
+      let count = 0;
+
+      for (const s of batch.students) {
+        if (s.status === 'Pending') {
+          s.status = 'Present';
+          if (!s.loginLocked) {
+            s.loginTime = tsPkg.fullIST;
+            s.loginLocked = true;
+          }
+          const audit = await appendAuditRecord({
+            batchId: batch.id,
+            mode: batch.mode,
+            userId: s.id,
+            userName: s.name,
+            role: 'Student (Bulk Faculty Stamp)',
+            action: 'Status: Present',
+            tsPkg
+          });
+          s.hash = audit.hash;
+          count++;
+        }
+      }
+      saveState();
+      renderTeacherRoster(batch);
+      updateTeacherBroadcastHint();
+      renderMonitor();
+      showToast(count > 0 ? `Stamped ${count} unmarked student(s) Present at ${tsPkg.shortIST}.` : 'All students are already marked.');
+    }
+
+    function updateTeacherBroadcastHint() {
+      const batch = appState.batches.find(b => b.id === currentTeacherBatchId);
+      if (!batch) return;
+      const clsStatus = document.getElementById('teacherClassStatus').value;
+      const absents = batch.students.filter(s => s.status === 'Absent');
+      const isClassWide = ['Delayed', 'Postponed', 'Early Completion', 'Teacher Absent'].includes(clsStatus) || batch.teacherStatus === 'Absent';
+
+      const recipients = collectRecipients(batch, isClassWide, absents);
+      document.getElementById('teacherRecipientHint').innerHTML =
+        `<span class="font-semibold text-slate-900">${recipients.length} recipients ready:</span> Admin, CEO, Teacher${isClassWide ? ', All Batch Students & Parents' : absents.length > 0 ? `, ${absents.length} Absent Student(s) & Parents` : ''}.`;
+    }
+
+    function saveTeacherSession(shootEmail) {
+      const batch = appState.batches.find(b => b.id === currentTeacherBatchId);
+      if (!batch) return;
+
+      const tsPkg = getVerifiedTimestampPackage();
+      batch.classStatus = document.getElementById('teacherClassStatus').value;
+      batch.remarks = document.getElementById('teacherRemarks').value.trim();
+      batch.lastUpdated = tsPkg.shortIST;
+
+      saveState();
+      document.getElementById('teacherLastUpdated').textContent = 'Last updated: ' + batch.lastUpdated;
+      renderMonitor();
+
+      if (shootEmail) {
+        const absentStudents = batch.students.filter(s => s.status === 'Absent');
+        const isClassWide = ['Delayed', 'Postponed', 'Early Completion', 'Teacher Absent'].includes(batch.classStatus) || batch.teacherStatus === 'Absent';
+        let eventType = batch.classStatus;
+        if (batch.classStatus === 'On-Time' && absentStudents.length > 0) {
+          eventType = 'Student Absence Report';
+        }
+        triggerBroadcastEmail({
+          batch,
+          eventType,
+          reporter: `Faculty — ${batch.teacherName}`,
+          remarks: batch.remarks || 'Attendance and class status updated via Teacher Portal.',
+          classWide: isClassWide,
+          affectedStudents: absentStudents
+        });
+      } else {
+        showToast('Session status saved.');
+      }
+    }
+
+    // =========================================================================
+    // TAB 3: STUDENT PORTAL (LOCKED SELF-LOGIN)
+    // =========================================================================
+    function renderStudentPortal() {
+      const batchSel = document.getElementById('studentBatchSelect');
+      const isStudentRole = currentUser && currentUser.role === 'STUDENT';
+      const visibleBatches = isStudentRole
+        ? appState.batches.filter(b => b.students.some(s => s.id === currentUser.id))
+        : appState.batches;
+
+      const prevBatch = batchSel.value || (visibleBatches[0] ? visibleBatches[0].id : '');
+      batchSel.innerHTML = visibleBatches.map(b =>
+        `<option value="${escapeHtml(b.id)}">[${escapeHtml(b.mode)}] ${escapeHtml(b.id)} — ${escapeHtml(b.course)} (${escapeHtml(b.timing)})</option>`
+      ).join('');
+      if (visibleBatches.some(b => b.id === prevBatch)) batchSel.value = prevBatch;
+      batchSel.disabled = isStudentRole && visibleBatches.length <= 1;
+      populateStudentDropdown();
+    }
+
+    function populateStudentDropdown() {
+      const batchId = document.getElementById('studentBatchSelect').value;
+      const batch = appState.batches.find(b => b.id === batchId);
+      const stuSel = document.getElementById('studentNameSelect');
+      const isStudentRole = currentUser && currentUser.role === 'STUDENT';
+
+      if (!batch || !batch.students.length) {
+        stuSel.innerHTML = '<option value="">No students in this batch</option>';
+        stuSel.disabled = false;
+        renderStudentStatusCard();
+        return;
+      }
+
+      const visibleStudents = isStudentRole
+        ? batch.students.filter(s => s.id === currentUser.id)
+        : batch.students;
+
+      stuSel.innerHTML = visibleStudents.map(s =>
+        `<option value="${escapeHtml(s.id)}">${escapeHtml(s.name)} (${escapeHtml(s.id)})</option>`
+      ).join('');
+      stuSel.disabled = isStudentRole;
+      renderStudentStatusCard();
+    }
+
+    function renderStudentStatusCard() {
+      const batchId = document.getElementById('studentBatchSelect').value;
+      const studentId = document.getElementById('studentNameSelect').value;
+      const batch = appState.batches.find(b => b.id === batchId);
+      const student = batch ? batch.students.find(s => s.id === studentId) : null;
+      const infoEl = document.getElementById('studentSessionInfo');
+      const badgeEl = document.getElementById('studentCurrentBadge');
+      const btn = document.getElementById('btnStudentClockIn');
+      const confirmEl = document.getElementById('studentCheckinConfirm');
+
+      if (!batch || !student) {
+        infoEl.innerHTML = '<p class="text-slate-500">Select a batch and student to view session details.</p>';
+        return;
+      }
+
+      badgeEl.innerHTML = getStatusPillHTML(student.status);
+      infoEl.innerHTML = `
+        <div class="flex justify-between"><span class="text-slate-500">Class Mode:</span><span>${getModeBadgeHTML(batch.mode)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Course:</span><span class="font-semibold text-slate-900">${escapeHtml(batch.course)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Location / Link:</span><span class="font-medium text-slate-800">${escapeHtml(batch.location || '—')}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Timing:</span><span class="font-semibold text-slate-900">${escapeHtml(batch.timing)} IST</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Faculty:</span><span class="font-semibold text-slate-900">${escapeHtml(batch.teacherName)}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Locked Login Time:</span><span class="font-bold text-emerald-700 tabular-nums">${escapeHtml(student.loginTime || 'Not Clocked In')}</span></div>
+        ${student.hash ? `<div class="flex justify-between"><span class="text-slate-500">Audit Hash:</span><span class="font-mono text-xs text-slate-700">${escapeHtml(student.hash)}</span></div>` : ''}
+      `;
+
+      btn.disabled = !!student.loginLocked;
+      if (student.loginLocked) {
+        btn.innerHTML = '🔒 Login Timestamp Locked &amp; Verified';
+        confirmEl.textContent = `Verified login recorded at ${student.loginTime}. Cannot be altered.`;
+      } else {
+        btn.innerHTML = `
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Clock In — Record Verified Login Timestamp
+        `;
+        confirmEl.textContent = '';
+      }
+    }
+
+    async function studentMarkPresent() {
+      const batchId = document.getElementById('studentBatchSelect').value;
+      const studentId = document.getElementById('studentNameSelect').value;
+      const batch = appState.batches.find(b => b.id === batchId);
+      const student = batch ? batch.students.find(s => s.id === studentId) : null;
+      if (!student || student.loginLocked) return;
+
+      const tsPkg = getVerifiedTimestampPackage();
+      student.status = 'Present';
+      student.loginTime = tsPkg.fullIST;
+      student.loginLocked = true;
+
+      const audit = await appendAuditRecord({
+        batchId: batch.id,
+        mode: batch.mode,
+        userId: student.id,
+        userName: student.name,
+        role: 'Student (Self Login)',
+        action: 'Student Login (Clock In)',
+        tsPkg
+      });
+      student.hash = audit.hash;
+      saveState();
+
+      renderStudentStatusCard();
+      renderMonitor();
+      showToast(`${student.name} login locked at ${tsPkg.shortIST} (Hash: ${audit.hash})`);
+    }
+
+    async function studentSubmitIssue() {
+      const batchId = document.getElementById('studentBatchSelect').value;
+      const studentId = document.getElementById('studentNameSelect').value;
+      const issueType = document.getElementById('studentIssueType').value;
+      const note = document.getElementById('studentIssueNote').value.trim();
+
+      const batch = appState.batches.find(b => b.id === batchId);
+      const student = batch ? batch.students.find(s => s.id === studentId) : null;
+      if (!batch || !student) {
+        showToast('Please select a valid batch and student.', 'error');
+        return;
+      }
+
+      const tsPkg = getVerifiedTimestampPackage();
+      let isClassWide = false;
+
+      if (issueType === 'Student Absent (Self)') {
+        student.status = 'Absent';
+      } else if (issueType === 'Teacher Absent / Not Joined') {
+        batch.teacherStatus = 'Absent';
+        batch.classStatus = 'Teacher Absent';
+        isClassWide = true;
+      } else if (issueType === 'Class Delayed') {
+        batch.classStatus = 'Delayed';
+        isClassWide = true;
+      } else if (issueType === 'Class Postponed') {
+        batch.classStatus = 'Postponed';
+        isClassWide = true;
+      } else if (issueType === 'Class Ended Early') {
+        batch.classStatus = 'Early Completion';
+        isClassWide = true;
+      }
+
+      if (note) batch.remarks = note;
+      batch.lastUpdated = tsPkg.shortIST;
+
+      await appendAuditRecord({
+        batchId: batch.id,
+        mode: batch.mode,
+        userId: student.id,
+        userName: student.name,
+        role: 'Student',
+        action: `Reported: ${issueType}`,
+        tsPkg
+      });
+
+      saveState();
+      renderStudentStatusCard();
+      renderMonitor();
+
+      triggerBroadcastEmail({
+        batch,
+        eventType: issueType,
+        reporter: `Student — ${student.name} (${student.id})`,
+        remarks: note || `Reported "${issueType}" via Student Portal.`,
+        classWide: isClassWide,
+        affectedStudents: [student]
+      });
+
+      document.getElementById('studentIssueNote').value = '';
+    }
+
+    // =========================================================================
+    // 1-CLICK MULTI-RECIPIENT BROADCAST EMAIL ENGINE
+    // =========================================================================
+    function collectRecipients(batch, classWide, affectedStudents = []) {
+      const set = new Set();
+      if (appState.settings.adminEmail) set.add(appState.settings.adminEmail.trim());
+      if (appState.settings.ceoEmail) set.add(appState.settings.ceoEmail.trim());
+      if (batch.teacherEmail) set.add(batch.teacherEmail.trim());
+
+      const targetStudents = classWide ? batch.students : (affectedStudents.length ? affectedStudents : batch.students);
+      targetStudents.forEach(s => {
+        if (s.email) set.add(s.email.trim());
+        if (s.parentEmail) set.add(s.parentEmail.trim());
+      });
+
+      return Array.from(set).filter(Boolean);
+    }
+
+    function triggerBroadcastEmail({ batch, eventType, reporter, remarks, classWide, affectedStudents = [] }) {
+      const tsPkg = getVerifiedTimestampPackage();
+      const recipients = collectRecipients(batch, classWide, affectedStudents);
+      const subject = `[RAL Attendance Alert] ${eventType} — ${batch.id} (${batch.mode}: ${batch.course})`;
+
+      const absentList = batch.students.filter(s => s.status === 'Absent').map(s => `${s.name} (${s.id})`);
+      const bodyLines = [
+        `RED APPLE LEARNING — VERIFIED ATTENDANCE & CLASS ALERT`,
+        `======================================================`,
+        `Verified Time   : ${tsPkg.fullIST} (${tsPkg.source})`,
+        `Clock Integrity : ${tsPkg.driftFlag}`,
+        `Event / Status  : ${eventType}`,
+        `Batch & Mode    : ${batch.id} — ${batch.course} [${batch.mode}]`,
+        `Scheduled Time  : ${batch.timing} IST`,
+        `Teacher Login   : ${batch.teacherLoginTime || 'Not Clocked In'}`,
+        `Teacher Logout  : ${batch.teacherLogoutTime || 'Not Clocked Out'}`,
+        `Faculty         : ${batch.teacherName} (Status: ${batch.teacherStatus})`,
+        `Reported By     : ${reporter}`,
+        absentList.length > 0 ? `Absent Students : ${absentList.join(', ')}` : `Absent Students : None`,
+        ``,
+        `Remarks / Details:`,
+        remarks || 'No additional remarks provided.',
+        ``,
+        `--`,
+        `Sent via RAL Tamper-Proof Online Attendance Portal`
+      ].join('\n');
+
+      const mailtoUrl = `mailto:${encodeURIComponent(recipients.join(','))}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyLines)}`;
+
+      let deliveryMode = 'Mailto Client (Default)';
+      const webhookUrl = (appState.settings.webhookUrl || '').trim();
+
+      if (webhookUrl) {
+        deliveryMode = 'Google Apps Script Webhook + Mailto';
+        try {
+          fetch(webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ type: 'email', recipients, subject, body: bodyLines })
+          }).catch(err => console.warn('Webhook request error:', err));
+        } catch (err) {
+          console.warn('Webhook dispatch failed:', err);
+        }
+      }
+
+      try {
+        const link = document.createElement('a');
+        link.href = mailtoUrl;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+      } catch (err) {
+        console.warn('Mailto launch skipped:', err);
+      }
+
+      const logEntry = {
+        id: 'LOG-' + Date.now(),
+        timestamp: tsPkg.fullIST,
+        batchId: batch.id,
+        course: batch.course,
+        eventType,
+        reporter,
+        recipients,
+        subject,
+        body: bodyLines,
+        deliveryMode,
+        mailtoUrl
+      };
+      appState.emailLogs.unshift(logEntry);
+      saveState();
+      renderMonitor();
+      renderAuditAndEmailTab();
+
+      showToast(`1-Click Broadcast sent to ${recipients.length} recipients!`);
+      openEmailModal(logEntry);
+    }
+
+    function openEmailModal(logEntry) {
+      currentModalEmailData = logEntry;
+      document.getElementById('modalDeliveryMode').textContent = `${logEntry.deliveryMode} • ${logEntry.recipients.length} Recipients`;
+      document.getElementById('modalRecipients').textContent = logEntry.recipients.join(', ');
+      document.getElementById('modalSubject').textContent = logEntry.subject;
+      document.getElementById('modalBody').textContent = logEntry.body;
+      document.getElementById('modalMailtoBtn').href = logEntry.mailtoUrl;
+
+      const modal = document.getElementById('emailPreviewModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEmailModal() {
+      const modal = document.getElementById('emailPreviewModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || 'Copied to clipboard!');
+      } catch (e) {
+        showToast('Could not copy automatically. Please select and copy manually.', 'error');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function copyCurrentModalEmail() {
+      if (!currentModalEmailData) return;
+      const fullText = `To: ${currentModalEmailData.recipients.join(', ')}\nSubject: ${currentModalEmailData.subject}\n\n${currentModalEmailData.body}`;
+      copyTextToClipboard(fullText, 'Full email copied to clipboard!');
+    }
+
+    // =========================================================================
+    // TAB 4: AUDIT TRAIL & EMAIL LOG
+    // =========================================================================
+    function renderAuditAndEmailTab() {
+      const auditTbody = document.getElementById('auditTableBody');
+      if (appState.auditLogs.length === 0) {
+        auditTbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-slate-500">No timestamp punches logged yet. Clock in via Teacher or Student Portal to create tamper-proof records.</td></tr>`;
+      } else {
+        auditTbody.innerHTML = appState.auditLogs.map(a => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2.5 font-semibold text-slate-900 whitespace-nowrap tabular-nums">${escapeHtml(a.timestampIST)}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">
+              <span class="font-bold text-slate-800">${escapeHtml(a.batchId)}</span>
+              <span class="ml-1">${getModeBadgeHTML(a.mode)}</span>
+            </td>
+            <td class="px-4 py-2.5">
+              <div class="font-semibold text-slate-900">${escapeHtml(a.userName)}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(a.role)}</div>
+            </td>
+            <td class="px-4 py-2.5 font-medium text-slate-800">${escapeHtml(a.action)}</td>
+            <td class="px-4 py-2.5 whitespace-nowrap">
+              <div class="text-[11px] font-semibold ${a.source === 'Server-Verified' ? 'text-emerald-700' : 'text-amber-700'}">${escapeHtml(a.source)}</div>
+              <div class="text-[11px] ${a.driftFlag === 'Verified OK' ? 'text-slate-500' : 'text-ral-600 font-bold'}">${escapeHtml(a.driftFlag)}</div>
+            </td>
+            <td class="px-4 py-2.5 font-mono text-[11px] text-slate-600">${escapeHtml(a.hash)}</td>
+          </tr>
+        `).join('');
+      }
+
+      const emailContainer = document.getElementById('emailLogList');
+      const count = appState.emailLogs.length;
+      document.getElementById('logSummaryText').textContent = `${count} alert${count === 1 ? '' : 's'} recorded`;
+      document.getElementById('logCountBadge').textContent = appState.auditLogs.length + count;
+
+      if (count === 0) {
+        emailContainer.innerHTML = `
+          <div class="bg-white border border-slate-200 rounded-xl p-8 text-center">
+            <p class="text-sm font-semibold text-slate-700">No broadcast emails dispatched yet.</p>
+          </div>
+        `;
+      } else {
+        emailContainer.innerHTML = appState.emailLogs.map((log, i) => `
+          <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                ${getStatusPillHTML(log.eventType)}
+                <span class="text-sm font-bold text-slate-900">${escapeHtml(log.batchId)}</span>
+                <span class="text-xs text-slate-500">• ${escapeHtml(log.timestamp)}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600">${escapeHtml(log.deliveryMode)}</span>
+                <button type="button" onclick="openEmailModalByIndex(${i})"
+                  class="text-xs font-semibold text-ral-600 hover:text-ral-700 underline">
+                  View / Copy Email
+                </button>
+              </div>
+            </div>
+            <p class="text-xs font-semibold text-slate-800 mt-2">${escapeHtml(log.subject)}</p>
+            <p class="text-xs text-slate-500 mt-1">
+              <span class="font-medium text-slate-700">Reported by:</span> ${escapeHtml(log.reporter)} &nbsp;|&nbsp;
+              <span class="font-medium text-slate-700">Recipients (${log.recipients.length}):</span> ${escapeHtml(log.recipients.join(', '))}
+            </p>
+          </div>
+        `).join('');
+      }
+    }
+
+    function openEmailModalByIndex(idx) {
+      if (appState.emailLogs[idx]) openEmailModal(appState.emailLogs[idx]);
+    }
+
+    // =========================================================================
+    // TAB 5: DIRECTORY & EMAIL SETUP
+    // =========================================================================
+    function renderSetupTab() {
+      document.getElementById('setupAdminEmail').value = appState.settings.adminEmail || '';
+      document.getElementById('setupCeoEmail').value = appState.settings.ceoEmail || '';
+      document.getElementById('setupWebhookUrl').value = appState.settings.webhookUrl || '';
+
+      const stuBatchSel = document.getElementById('newStudentBatchSelect');
+      stuBatchSel.innerHTML = appState.batches.map(b =>
+        `<option value="${escapeHtml(b.id)}">[${escapeHtml(b.mode)}] ${escapeHtml(b.id)} — ${escapeHtml(b.course)}</option>`
+      ).join('');
+
+      const dirList = document.getElementById('directoryList');
+      dirList.innerHTML = appState.batches.map(b => `
+        <div class="border border-slate-200 rounded-xl p-4 bg-slate-50/60">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-sm font-bold text-slate-900">${escapeHtml(b.id)} — ${escapeHtml(b.course)}</span>
+              ${getModeBadgeHTML(b.mode)}
+              <span class="text-xs font-medium text-slate-500">(${escapeHtml(b.timing)} IST)</span>
+            </div>
+            <div class="text-xs text-slate-600">
+              Faculty: <span class="font-semibold text-slate-900">${escapeHtml(b.teacherName)}</span> (${escapeHtml(b.teacherEmail)})
+            </div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+            ${b.students.map(s => `
+              <div class="bg-white border border-slate-200 rounded-lg px-3 py-2 text-xs">
+                <div class="font-semibold text-slate-900">${escapeHtml(s.name)} <span class="text-slate-400 font-normal">(${escapeHtml(s.id)})</span></div>
+                <div class="text-slate-500">Student: ${escapeHtml(s.email)}</div>
+                <div class="text-slate-500">Parent (${escapeHtml(s.parentName)}): ${escapeHtml(s.parentEmail)}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function saveGlobalEmails() {
+      const admin = document.getElementById('setupAdminEmail').value.trim();
+      const ceo = document.getElementById('setupCeoEmail').value.trim();
+      if (!admin || !ceo) {
+        showToast('Please enter both Admin and CEO emails.', 'error');
+        return;
+      }
+      appState.settings.adminEmail = admin;
+      appState.settings.ceoEmail = ceo;
+      saveState();
+      showToast('Global leadership emails saved.');
+    }
+
+    function saveWebhookUrl() {
+      appState.settings.webhookUrl = document.getElementById('setupWebhookUrl').value.trim();
+      saveState();
+      showToast(appState.settings.webhookUrl ? 'Google Apps Script Webhook saved!' : 'Webhook URL cleared.');
+    }
+
+    function toggleGasSnippet() {
+      document.getElementById('gasSnippetContainer').classList.toggle('hidden');
+    }
+
+    function copyGasCode() {
+      copyTextToClipboard(document.getElementById('gasCodeBlock').textContent, 'Google Apps Script code copied!');
+    }
+
+    function addNewBatch() {
+      const id = document.getElementById('newBatchCode').value.trim();
+      const course = document.getElementById('newBatchCourse').value.trim();
+      const timing = document.getElementById('newBatchTiming').value.trim();
+      const mode = document.getElementById('newBatchMode').value;
+      const location = document.getElementById('newBatchLocation').value.trim();
+      const teacherName = document.getElementById('newBatchTeacher').value.trim();
+      const teacherEmail = document.getElementById('newBatchTeacherEmail').value.trim();
+
+      if (!id || !course || !timing || !teacherName || !teacherEmail) {
+        showToast('Please fill in all required batch fields.', 'error');
+        return;
+      }
+      if (appState.batches.some(b => b.id.toLowerCase() === id.toLowerCase())) {
+        showToast('A batch with this code already exists.', 'error');
+        return;
+      }
+
+      appState.batches.push({
+        id, course, mode, location: location || (mode === 'Online' ? 'Online Meeting Room' : 'In-Center Classroom'),
+        timing, teacherName, teacherEmail,
+        teacherStatus: 'Pending',
+        teacherLoginTime: '',
+        teacherLogoutTime: '',
+        teacherLoginLocked: false,
+        teacherLogoutLocked: false,
+        teacherHash: '',
+        classStatus: 'Scheduled',
+        remarks: '',
+        lastUpdated: 'Not updated yet',
+        students: []
+      });
+      saveState();
+
+      ['newBatchCode', 'newBatchCourse', 'newBatchTiming', 'newBatchLocation', 'newBatchTeacher', 'newBatchTeacherEmail'].forEach(el => {
+        document.getElementById(el).value = '';
+      });
+      renderSetupTab();
+      renderMonitor();
+      showToast(`${mode} batch ${id} added successfully.`);
+    }
+
+    function addNewStudent() {
+      const batchId = document.getElementById('newStudentBatchSelect').value;
+      const name = document.getElementById('newStudentName').value.trim();
+      const id = document.getElementById('newStudentId').value.trim();
+      const email = document.getElementById('newStudentEmail').value.trim();
+      const parentName = document.getElementById('newParentName').value.trim();
+      const parentEmail = document.getElementById('newParentEmail').value.trim();
+
+      if (!batchId || !name || !id || !email || !parentName || !parentEmail) {
+        showToast('Please fill in all student and parent fields.', 'error');
+        return;
+      }
+
+      const batch = appState.batches.find(b => b.id === batchId);
+      if (!batch) return;
+
+      batch.students.push({
+        id, name, email, parentName, parentEmail,
+        status: 'Pending',
+        loginTime: '',
+        loginLocked: false,
+        hash: ''
+      });
+      saveState();
+
+      ['newStudentName', 'newStudentId', 'newStudentEmail', 'newParentName', 'newParentEmail'].forEach(el => {
+        document.getElementById(el).value = '';
+      });
+      renderSetupTab();
+      renderMonitor();
+      showToast(`${name} added to ${batchId}.`);
+    }
+
+    function openResetModal() {
+      const m = document.getElementById('resetConfirmModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const m = document.getElementById('resetConfirmModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function confirmResetDemoData() {
+      appState = getDefaultState();
+      saveState();
+      closeResetModal();
+      renderMonitor();
+      renderTeacherPortal();
+      renderStudentPortal();
+      renderAuditAndEmailTab();
+      renderSetupTab();
+      showToast('Demo data reset to defaults.');
+    }
+
+    // =========================================================================
+    // INITIALIZATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      syncServerTime(false);
+      updateClockUI();
+      setInterval(updateClockUI, 1000);
+
+      try {
+        const savedSession = sessionStorage.getItem(SESSION_KEY);
+        if (savedSession) currentUser = JSON.parse(savedSession);
+      } catch (e) {
+        currentUser = null;
+      }
+
+      applyRoleAccess();
+    });
+  </script>
+</body>
+</html>

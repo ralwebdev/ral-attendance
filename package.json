@@ -1,0 +1,12 @@
+{
+  "name": "ral-attendance",
+  "private": true,
+  "workspaces": ["backend", "frontend"],
+  "scripts": {
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build -w frontend"
+  },
+  "engines": { "node": ">=22" }
+}
