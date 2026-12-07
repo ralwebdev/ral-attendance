@@ -15,14 +15,20 @@ import { createClockHealth } from './config/clock-health.js';
 import { readCheckpoint, verifyAuditChain } from './modules/audit/verification.js';
 import { ensureIndexes } from './config/indexes.js';
 import nodemailer from 'nodemailer';
+import mongoose from 'mongoose';
 
+let startupStage = 'application configuration';
 try {
   const config = loadConfig();
+  startupStage = 'authentication configuration';
   const authConfig = loadAuthConfig();
+  startupStage = 'database connection';
   await connectDatabase(config.mongoUri);
+  startupStage = 'database indexes';
   const indexMode = process.env.DB_INDEX_MODE || (config.nodeEnv === 'production' ? 'verify' : 'create');
   if (config.nodeEnv === 'production' && indexMode !== 'verify') throw new Error('Production requires index verification mode');
   await ensureIndexes([User, RefreshSession, IdempotencyReceipt, RateLimitCounter, ...directoryModels, ...schedulingModels, ...auditModels, ...issueModels], indexMode);
+  startupStage = 'audit verification';
   await initializeAuditHead();
   const auditCheck = await verifyAuditChain(await readCheckpoint());
   if (auditCheck.valid === false || (config.nodeEnv === 'production' && !['VERIFIED', 'UNANCHORED_TAIL'].includes(auditCheck.status))) throw new Error('Audit verification failed or trusted checkpoint is unavailable');
@@ -44,8 +50,15 @@ try {
   }
   await refreshClock();
   setInterval(() => { refreshClock().catch(() => {}); }, 30000).unref();
-  createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy, clockHealth }).listen(config.port, () => console.log(JSON.stringify({ level: 'info', message: 'API listening', port: config.port })));
-} catch {
-  console.error(JSON.stringify({ level: 'error', message: 'Startup failed: check configuration and database connectivity' }));
+  startupStage = 'API listener';
+  const server = createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy, clockHealth }).listen(config.port, () => console.log(JSON.stringify({ level: 'info', message: 'API listening', port: config.port })));
+  server.on('error', async error => {
+    console.error(JSON.stringify({ level: 'error', message: 'Startup failed', stage: 'API listener', detail: error.code || error.name }));
+    process.exitCode = 1;
+    await mongoose.disconnect();
+  });
+} catch (error) {
+  const safeDetail = startupStage.endsWith('configuration') ? error.message : error.codeName || error.name || 'Error';
+  console.error(JSON.stringify({ level: 'error', message: 'Startup failed', stage: startupStage, detail: safeDetail }));
   process.exitCode = 1;
 }

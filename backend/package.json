@@ -9,6 +9,7 @@
     "email-worker": "node src/workers/email.js",
     "indexes": "node scripts/create-indexes.js",
     "seedAdmin": "node scripts/create-admin.js",
+    "db:local": "node scripts/start-local-db.js",
     "test": "vitest run"
   },
   "dependencies": {

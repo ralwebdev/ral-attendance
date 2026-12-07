@@ -1,5 +1,11 @@
 # Implementation status
 
+## Local startup troubleshooting
+
+- The reported startup failure was traced to missing JWT secret/token lifetimes and an invalid local MongoDB URI ending with an extra slash. The ignored local `backend/.env` was updated with a newly generated secret, test-only authentication lifetimes, and a URI for a separate local replica set; existing bootstrap credentials and attendance policy values were not filled in.
+- `npm run db:local` starts or checks the separate `ral_local` replica set on port 27029, with data in ignored `.local/mongodb`; the previous standalone MongoDB service is untouched. Both an existing-instance check and a stop/start of the local test replica set succeeded. The API started, and `/health` and `/ready` returned 200. The temporary API process was stopped after verification; the local replica set remains running.
+- Startup errors now include a safe failing stage without exposing the MongoDB URI or secrets. Attendance punches remain unavailable until policy values are configured; clock health is `UNKNOWN` on this host and the audit chain has no external checkpoint. This local setup is not production-ready.
+
 ## Phase 1 — Project Foundation
 
 - Implemented separate React/Vite and Express/Mongoose projects; startup configuration validation; database connection and readiness; bounded JSON parsing, Helmet, request IDs and a safe error envelope; responsive branded shell; npm workspace scripts and CI smoke workflow.
