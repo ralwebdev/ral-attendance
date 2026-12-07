@@ -6,6 +6,7 @@ jobs:
     env:
       TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=raltest
       TEST_MONGODB_REPLICA_URI: mongodb://127.0.0.1:27017/?replicaSet=raltest
+      REPORT_PDF_FONT_PATH: /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -1,0 +1,72 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import { createApp } from '../src/app.js';
+import { User, RefreshSession } from '../src/modules/auth/models.js';
+import { Batch, Course, directoryModels } from '../src/modules/directory/models.js';
+import { ClassSession, AttendanceRecord, schedulingModels } from '../src/modules/scheduling/models.js';
+import { AuditLog, auditModels } from '../src/modules/audit/models.js';
+
+const uri = process.env.TEST_MONGODB_REPLICA_URI;
+describe.skipIf(!uri)('dashboard and exports', () => {
+  const dbName = `ral_reports_test_${randomUUID().replaceAll('-', '')}`;
+  const config = { nodeEnv: 'test', appOrigin: 'http://localhost:5173' };
+  const authConfig = { secret: 'test-secret-that-is-long-enough-for-jwt', accessSeconds: 300, refreshSeconds: 3600, resetSeconds: 300 };
+  let app, admin, ceo, faculty, student, outsider, sessions;
+  const login = async identifier => { const agent = request.agent(app); const csrf = (await agent.get('/api/v1/auth/csrf')).body.data.csrfToken; expect((await agent.post('/api/v1/auth/login').set('Origin', config.appOrigin).set('X-CSRF-Token', csrf).send({ identifier, password: 'reports-password-123' })).status).toBe(200); return agent; };
+  beforeAll(async () => {
+    if (process.platform === 'win32' && !process.env.REPORT_PDF_FONT_PATH) process.env.REPORT_PDF_FONT_PATH = 'C:\\Windows\\Fonts\\arial.ttf';
+    await mongoose.connect(uri, { dbName, serverSelectionTimeoutMS: 10000 });
+    await Promise.all([User.createIndexes(), RefreshSession.createIndexes(), ...[...directoryModels, ...schedulingModels, ...auditModels].map(m => m.createIndexes())]);
+    const passwordHash = await bcrypt.hash('reports-password-123', 12);
+    const users = await User.create(['ADMIN', 'CEO', 'FACULTY', 'STUDENT', 'FACULTY', 'STUDENT'].map((role, i) => ({ userId: `U${i}`, name: i === 3 ? '=HYPERLINK("bad")' : `User ${i}`, emailNormalized: `u${i}@example.test`, passwordHash, role })));
+    const course = await Course.create({ code: 'C', name: 'Course' });
+    const batch1 = await Batch.create({ batchCode: '+ATTACK', courseId: course._id, teacherId: users[2]._id, mode: 'ONLINE', locationOrLink: 'Room' });
+    const batch2 = await Batch.create({ batchCode: 'B2', courseId: course._id, teacherId: users[4]._id, mode: 'OFFLINE', locationOrLink: 'Room' });
+    const make = (batch, teacher, roster, time, dateIST, status) => ({ scheduleId: new mongoose.Types.ObjectId(), batchId: batch._id, teacherId: teacher._id, rosterIds: roster.map(user => user._id), dateIST, mode: batch.mode, scheduledStartAt: new Date(time), scheduledEndAt: new Date(Date.parse(time) + 3600000), locationOrLink: 'Room', classStatus: status });
+    sessions = await ClassSession.create([make(batch1, users[2], [users[3]], '2026-12-06T18:30:00Z', '2026-12-07', 'ON_TIME'), make(batch2, users[4], [users[5]], '2026-12-07T12:00:00Z', '2026-12-07', 'DELAYED'), make(batch1, users[2], [users[3]], '2026-12-07T18:30:00Z', '2026-12-08', 'SCHEDULED')]);
+    await AttendanceRecord.create([{ sessionId: sessions[0]._id, userId: users[3]._id, role: 'STUDENT', status: 'PRESENT', clockInAt: new Date('2026-12-06T18:31:00Z'), source: 'SELF' }, { sessionId: sessions[0]._id, userId: users[2]._id, role: 'FACULTY', status: 'PRESENT', clockInAt: new Date('2026-12-06T18:30:00Z'), clockOutAt: new Date('2026-12-06T19:30:00Z'), source: 'SELF' }, { sessionId: sessions[1]._id, userId: users[5]._id, role: 'STUDENT', status: 'ABSENT', source: 'FACULTY' }, { sessionId: sessions[2]._id, userId: users[3]._id, role: 'STUDENT', status: 'PENDING' }]);
+    await AuditLog.create({ sequence: 1, actorId: users[2]._id, subjectId: users[3]._id, sessionId: sessions[0]._id, action: 'STUDENT_CLOCK_IN', payload: {}, serverTimestamp: new Date('2026-12-06T18:30:00Z'), prevHash: '0'.repeat(64), hash: 'a'.repeat(64), schemaVersion: 1, keyVersion: 0 });
+    app = createApp({ databaseReady: () => true, config, authConfig });
+    admin = await login('U0'); ceo = await login('U1'); faculty = await login('U2'); student = await login('U3'); outsider = await login('U5');
+  });
+  afterAll(async () => { if (mongoose.connection.readyState === 1 && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
+  it('enforces role scope and calculates filtered totals over the full result set', async () => {
+    const all = await admin.get('/api/v1/sessions/live?date=2026-12-07&limit=1');
+    expect(all.status).toBe(200); expect(all.body.data.summary).toEqual({ scheduled: 2, onTime: 1, delayedPostponed: 1, absences: 1, punches: 3 });
+    expect(all.body.data.rows).toHaveLength(1); expect(all.body.meta.nextCursor).toBeTruthy();
+    expect((await ceo.get('/api/v1/dashboard/summary?date=2026-12-07')).body.data.summary.scheduled).toBe(2);
+    expect((await faculty.get('/api/v1/sessions/live?date=2026-12-07')).body.data.summary.scheduled).toBe(1);
+    expect((await student.get('/api/v1/sessions/live?date=2026-12-07')).status).toBe(403);
+    expect((await admin.get('/api/v1/sessions/live?date=2026-12-07&mode=OFFLINE')).body.data.summary.absences).toBe(1);
+    expect((await admin.get('/api/v1/sessions/live?date=2026-12-07&batch=B2&faculty=User%204')).body.data.summary.scheduled).toBe(1);
+    expect((await admin.get('/api/v1/sessions/live?date=2026-12-07&search=.*')).body.data.summary.scheduled).toBe(0);
+  });
+  it('uses IST half-open ranges, restricts records, and neutralizes spreadsheet formulas', async () => {
+    const query = '?from=2026-12-07&to=2026-12-07';
+    const response = await student.get('/api/v1/reports/attendance-csv' + query);
+    expect(response.status).toBe(200); expect(response.headers['content-type']).toContain('text/csv');
+    expect(response.text).toContain("'+ATTACK"); expect(response.text).toContain("'=HYPERLINK");
+    expect(response.text).not.toContain('User 5'); expect(response.text).not.toContain('B2'); expect(response.text).not.toContain('PENDING');
+    const facultyReport = await faculty.get('/api/v1/reports/attendance-csv' + query);
+    expect(facultyReport.text).not.toContain('B2'); expect(facultyReport.text).toContain('User 2');
+    const other = await outsider.get('/api/v1/reports/attendance-csv' + query);
+    expect(other.text).toContain('B2'); expect(other.text).not.toContain('+ATTACK');
+    expect((await student.get('/api/v1/reports/attendance-csv?from=2026-12-08&to=2026-12-07')).status).toBe(400);
+    expect((await student.get('/api/v1/reports/attendance-csv?from=2026-12-07&to=2026-12-07&studentId=foo')).status).toBe(400);
+  });
+  it('generates PDFs and restricts audit exports to leadership', async () => {
+    const query = '?from=2026-12-07&to=2026-12-07';
+    const pdf = await student.get('/api/v1/reports/attendance-pdf' + query);
+    expect(pdf.status).toBe(200); expect(pdf.headers['content-type']).toContain('application/pdf'); expect(pdf.body.subarray(0, 4).toString()).toBe('%PDF');
+    const savedFont = process.env.REPORT_PDF_FONT_PATH; delete process.env.REPORT_PDF_FONT_PATH;
+    expect((await student.get('/api/v1/reports/attendance-pdf' + query)).status).toBe(503);
+    process.env.REPORT_PDF_FONT_PATH = savedFont;
+    expect((await faculty.get('/api/v1/reports/audit-csv' + query)).status).toBe(403);
+    expect((await student.get('/api/v1/reports/audit-csv' + query)).status).toBe(403);
+    const csv = await ceo.get('/api/v1/reports/audit-csv' + query);
+    expect(csv.status).toBe(200); expect(csv.text).toContain('STUDENT_CLOCK_IN'); expect(csv.text).toContain('a'.repeat(64));
+  });
+});

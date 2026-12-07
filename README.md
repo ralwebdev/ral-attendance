@@ -2,7 +2,7 @@
 
 ## Current implementation
 
-The repository includes authentication, an initial admin directory, scheduling, attendance, and issue/notification work in progress. It is not ready for production or real attendance. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verification and open decisions.
+The repository includes authentication, an initial admin directory, scheduling, attendance, issues, notifications, and dashboard/report work in progress. It is not ready for production or real attendance. See [implementation status](docs/IMPLEMENTATION_STATUS.md) for verification and open decisions.
 
 Use Node.js 22. Install with `npm ci`, copy `backend/.env.example` to `backend/.env`, and configure the MongoDB URI, application origin, access-token secret and approved token lifetimes. No lifetime values are assumed by the application. Run `npm run dev:backend` and `npm run dev:frontend`; Vite proxies API and health requests to the API on port 4000. MongoDB must be reachable at API startup. `/health` is liveness; `/ready` reports the database connection state, not transaction capability. Unique and TTL indexes for users and refresh sessions are created at startup; existing conflicting data must be resolved before startup.
 
@@ -25,6 +25,12 @@ Punches and marks require a MongoDB replica set and an `Idempotency-Key`. They u
 Reports are unverified until an authorized reviewer confirms them. Unverified internal alerts target Admin and assigned Faculty; confirmation queues a class-wide or student-specific alert using server-resolved recipients. Confirmed postponements pause punches for admin handling. Missing contacts or class details hold the alert for review. Confirmed student absence does not automatically change attendance; an admin correction remains a separate action.
 
 Configure the SMTP settings plus `EMAIL_INSTITUTION_CONTACT`, `EMAIL_MAX_ATTEMPTS`, and `EMAIL_SEND_INTERVAL_MS` in `backend/.env`, then run `npm run email-worker -w backend` as a separately supervised process. Use a replica set and only one worker until shared provider-rate coordination is implemented. The worker sends separate messages per deduplicated recipient. A provider-accepted message is shown as `ACCEPTED`, not delivered. The tests use a test-only transport; actual SMTP credentials and staging delivery have not been tested. Never run the worker against real recipients until configuration, privacy, and deployment have been reviewed.
+
+## Dashboard and reports
+
+The live monitor polls every 15 seconds when visible. Admin and CEO see all sessions; Faculty see assigned sessions; Students do not have dashboard access. Attendance CSV/PDF exports apply the same session scope and Students receive only their own records. Audit CSV is restricted to Admin and CEO. All report dates are inclusive IST dates, with an implementation limit of 366 days per request. CSV cells are escaped to reduce spreadsheet formula execution risks. CSV and PDF exports contain sensitive attendance information; audit CSV includes audit payloads and must be handled accordingly.
+
+Set `REPORT_PDF_FONT_PATH` in `backend/.env` to an installed TTF or OTF font with coverage for all required scripts and names. PDF requests return unavailable when the font is missing or invalid. Font coverage, browser rendering, large-report performance, access controls and production infrastructure still need review. Reports use current directory names and course details because historical names were not included in session snapshots.
 
 Use `docs/01` through `docs/13` in numerical order. These are implementation specifications, not source code.
 
