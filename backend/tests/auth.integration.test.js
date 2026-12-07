@@ -41,6 +41,7 @@ describe.skipIf(!uri)('authentication against MongoDB', () => {
     expect((await post(agent, 'refresh', value, {})).status).toBe(200);
     const replay = await request(app).post('/api/v1/auth/refresh').set('Origin', config.appOrigin).set('X-CSRF-Token', value).set('Cookie', [oldRefresh, `ral_csrf=${value}`]).send({});
     expect(replay.status).toBe(401);
+    expect((await agent.get('/api/v1/auth/me')).status).toBe(401);
     expect((await post(agent, 'logout', value, {})).status).toBe(200);
     expect((await agent.get('/api/v1/auth/me')).status).toBe(401);
   });
@@ -78,5 +79,18 @@ describe.skipIf(!uri)('authentication against MongoDB', () => {
       expect(response.status).toBe(200);
       expect((await agent.get('/api/v1/auth/me')).body.data.user.role).toBe(role);
     }
+  });
+  it('revokes the refresh family when logout races a refresh', async () => {
+    const agent = request.agent(app); const value = await csrf(agent);
+    const login = await post(agent, 'login', value, { identifier: 'ROLE-ADMIN', password: 'role-password-123' });
+    expect(login.status).toBe(200);
+    const refreshCookie = login.headers['set-cookie'].find(c => c.startsWith('ral_refresh=')).split(';')[0];
+    const make = path => request(app).post(`/api/v1/auth/${path}`).set('Origin', config.appOrigin).set('X-CSRF-Token', value).set('Cookie', [refreshCookie, `ral_csrf=${value}`]).send({});
+    const [refresh, logout] = await Promise.all([make('refresh'), make('logout')]);
+    expect(logout.status).toBe(200);
+    if (refresh.status === 200) {
+      const access = refresh.headers['set-cookie'].find(c => c.startsWith('ral_access=')).split(';')[0];
+      expect((await request(app).get('/api/v1/auth/me').set('Cookie', access)).status).toBe(401);
+    } else expect(refresh.status).toBe(401);
   });
 });

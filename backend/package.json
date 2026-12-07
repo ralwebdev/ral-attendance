@@ -7,6 +7,7 @@
     "start": "node src/server.js",
     "scheduler": "node src/jobs/scheduler.js",
     "email-worker": "node src/workers/email.js",
+    "indexes": "node scripts/create-indexes.js",
     "test": "vitest run"
   },
   "dependencies": {

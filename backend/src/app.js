@@ -8,10 +8,12 @@ import { createScheduling } from './modules/scheduling/routes.js';
 import { createAttendance } from './modules/attendance/routes.js';
 import { createIssues } from './modules/issues/routes.js';
 import { createReports } from './modules/reports/routes.js';
+import { createAudit } from './modules/audit/routes.js';
 
-export function createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy }) {
+export function createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy, clockHealth }) {
   const app = express();
   app.disable('x-powered-by');
+  if (config?.trustProxyHops) app.set('trust proxy', config.trustProxyHops);
   app.use(helmet());
   app.use((req, res, next) => {
     req.requestId = randomUUID();
@@ -23,9 +25,10 @@ export function createApp({ databaseReady, config, authConfig, sendReset, attend
   if (config && authConfig) {
     const auth = createAuth({ config, authConfig, sendReset });
     app.use('/api/v1/auth', auth.router);
+    app.use('/api/v1', createAudit(auth));
     app.use('/api/v1', createReports(auth));
     app.use('/api/v1', createIssues(auth));
-    app.use('/api/v1', createAttendance(auth, { attendancePolicy }));
+    app.use('/api/v1', createAttendance(auth, { attendancePolicy, clockHealth }));
     app.use('/api/v1', createScheduling(auth));
     app.use('/api/v1', createDirectory(auth));
   }

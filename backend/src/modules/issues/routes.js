@@ -10,6 +10,7 @@ import { appendAudit, canonicalJson } from '../audit/service.js';
 import { IdempotencyReceipt } from '../attendance/models.js';
 import { IssueReport, OutboxEvent, EmailLog, Notification } from './models.js';
 import { queueIssueEvent, notifyUsers, resolveRecipients } from './service.js';
+import { MongoRateLimitStore } from '../../middlewares/rate-limit-store.js';
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 const fail = (req, res, status, code, message) => res.status(status).json({ error: { code, message, requestId: req.requestId } });
@@ -17,7 +18,7 @@ const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next)
 const issueTypes = ['DELAYED', 'POSTPONED', 'TEACHER_ABSENT', 'EARLY_COMPLETION', 'STUDENT_ABSENT'];
 const reportSchema = z.object({ type: z.enum(issueTypes), note: z.string().trim().max(500).optional(), studentId: id.optional() }).strict();
 const reviewSchema = z.object({ decision: z.enum(['CONFIRMED', 'REJECTED', 'RESOLVED']), resolution: z.string().trim().min(1).max(500) }).strict();
-const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => fail(req, res, 429, 'RATE_LIMITED', 'Too many requests') });
+const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, store: new MongoRateLimitStore('issues'), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => fail(req, res, 429, 'RATE_LIMITED', 'Too many requests') });
 
 export function createIssues(auth) {
   const router = Router();

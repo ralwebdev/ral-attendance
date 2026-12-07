@@ -54,7 +54,9 @@ describe.skipIf(!uri)('attendance with transactional audit', () => {
     expect((await AttendanceRecord.findById(mark.body.data.recordId)).clockInAt).toBeUndefined();
     const punch = await post(pupil, `${base}/student/clock-in`, {}, 'punch-a').set('X-Client-Time', '1000000000000');
     expect(punch.status).toBe(200); expect(punch.body.data.selfStatus).toBe('PRESENT');
-    expect((await AuditLog.findOne({ action: 'STUDENT_CLOCK_IN' }).lean()).payload.clockDriftDetected).toBe(true);
+    expect(punch.body.data.clockHealth).toBe('UNKNOWN');
+    const punchAudit = await AuditLog.findOne({ action: 'STUDENT_CLOCK_IN' }).lean();
+    expect(punchAudit.payload.clockDriftDetected).toBe(true); expect(punchAudit.payload.clockHealth.status).toBe('UNKNOWN');
     const marked = await AttendanceRecord.findById(mark.body.data.recordId).lean();
     expect(marked.status).toBe('ABSENT'); expect(marked.facultyStatus).toBe('ABSENT'); expect(marked.selfStatus).toBe('PRESENT');
     expect(new Date(punch.body.data.clockInAt).getUTCFullYear()).toBeGreaterThan(2020);

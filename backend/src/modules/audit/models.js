@@ -14,7 +14,11 @@ const auditSchema = new Schema({
   hash: { type: String, required: true },
   schemaVersion: { type: Number, required: true },
   keyVersion: { type: Number, required: true }
-}, { collection: 'audit_logs', versionKey: false });
+}, { collection: 'audit_logs', versionKey: false, minimize: false });
+auditSchema.pre('save', function () { if (!this.isNew) throw new Error('Audit logs are append-only'); });
+for (const operation of ['updateOne', 'updateMany', 'findOneAndUpdate', 'replaceOne', 'deleteOne', 'deleteMany', 'findOneAndDelete', 'findOneAndReplace']) {
+  auditSchema.pre(operation, function () { throw new Error('Audit logs are append-only'); });
+}
 auditSchema.index({ sessionId: 1, sequence: 1 });
 export const AuditHead = mongoose.models.AuditHead || mongoose.model('AuditHead', headSchema);
 export const AuditLog = mongoose.models.AuditLog || mongoose.model('AuditLog', auditSchema);

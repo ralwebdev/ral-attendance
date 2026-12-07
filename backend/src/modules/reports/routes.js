@@ -7,6 +7,8 @@ import { AuditLog } from '../audit/models.js';
 import { User } from '../auth/models.js';
 import { Batch, Course } from '../directory/models.js';
 import { todayIST, validDate, nextDate } from '../scheduling/time.js';
+import rateLimit from 'express-rate-limit';
+import { MongoRateLimitStore } from '../../middlewares/rate-limit-store.js';
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 const date = z.string().refine(validDate);
@@ -66,6 +68,8 @@ function lookupPipeline(user, q) {
 }
 export function createReports(auth) {
   const router = Router();
+  const exportLimit = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, store: new MongoRateLimitStore('reports'), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => fail(req, res, 429, 'RATE_LIMITED', 'Too many requests') });
+  const logExport = (req, res, next) => { res.on('finish', () => console.log(JSON.stringify({ level: 'info', message: 'Report export', actorId: String(req.user._id), requestId: req.requestId, operation: req.path, status: res.statusCode }))); next(); };
   router.get(['/sessions/live', '/dashboard/summary'], auth.authenticate, auth.authorize('ADMIN', 'CEO', 'FACULTY'), wrap(async (req, res) => {
     const parsed = liveSchema.safeParse(req.query); if (!parsed.success) return fail(req, res, 400, 'INVALID_REQUEST', 'Invalid dashboard filters');
     const q = { ...parsed.data, date: parsed.data.date || todayIST() };
@@ -93,14 +97,14 @@ export function createReports(auth) {
     }
   }
   const columns = ['Date IST', 'Batch', 'Course', 'Mode', 'Faculty', 'Scheduled start IST', 'Scheduled end IST', 'Actual start IST', 'Actual end IST', 'Class status', 'User ID', 'Name', 'Role', 'Effective attendance status', 'Self clock-in IST', 'Self clock-out IST', 'Faculty mark IST', 'Effective source', 'Latest audit event hash'];
-  router.get('/reports/attendance-csv', auth.authenticate, auth.authorize('ADMIN', 'CEO', 'FACULTY', 'STUDENT'), wrap(async (req, res) => {
+  router.get('/reports/attendance-csv', auth.authenticate, auth.authorize('ADMIN', 'CEO', 'FACULTY', 'STUDENT'), exportLimit, logExport, wrap(async (req, res) => {
     const parsed = reportSchema.safeParse(req.query); if (!parsed.success) return fail(req, res, 400, 'INVALID_REQUEST', 'Provide a valid date range of at most 366 days and valid filters');
     res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="attendance.csv"', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
     await writeChunk(res, '\uFEFF' + csvLine(columns));
     for await (const row of attendanceRows(req.user, parsed.data)) await writeChunk(res, csvLine(row));
     res.end();
   }));
-  router.get('/reports/attendance-pdf', auth.authenticate, auth.authorize('ADMIN', 'CEO', 'FACULTY', 'STUDENT'), wrap(async (req, res) => {
+  router.get('/reports/attendance-pdf', auth.authenticate, auth.authorize('ADMIN', 'CEO', 'FACULTY', 'STUDENT'), exportLimit, logExport, wrap(async (req, res) => {
     const parsed = reportSchema.safeParse(req.query); if (!parsed.success) return fail(req, res, 400, 'INVALID_REQUEST', 'Provide a valid date range of at most 366 days and valid filters');
     const fontPath = process.env.REPORT_PDF_FONT_PATH;
     if (!fontPath) return fail(req, res, 503, 'REPORT_FONT_UNAVAILABLE', 'A report font must be configured');
@@ -120,7 +124,7 @@ export function createReports(auth) {
     if (!count) doc.text('No attendance records match the selected filters.');
     doc.end();
   }));
-  router.get('/reports/audit-csv', auth.authenticate, auth.authorize('ADMIN', 'CEO'), wrap(async (req, res) => {
+  router.get('/reports/audit-csv', auth.authenticate, auth.authorize('ADMIN', 'CEO'), exportLimit, logExport, wrap(async (req, res) => {
     const query = z.object({ from: date, to: date }).strict().refine(v => v.from <= v.to && v.to < '9999-12-31' && Date.parse(`${v.to}T00:00:00Z`) - Date.parse(`${v.from}T00:00:00Z`) <= 365 * 86400000).safeParse(req.query);
     if (!query.success) return fail(req, res, 400, 'INVALID_REQUEST', 'Provide a valid date range of at most 366 days');
     const { from, to } = query.data;

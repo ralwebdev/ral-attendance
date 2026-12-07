@@ -15,6 +15,8 @@ const userSchema = new mongoose.Schema({
 const sessionSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
   tokenHash: { type: String, required: true, unique: true },
+  familyId: { type: String, index: true },
+  rotatedAt: Date,
   authVersion: { type: Number, required: true },
   expiresAt: { type: Date, required: true, index: { expires: 0 } },
   revokedAt: { type: Date, default: null }

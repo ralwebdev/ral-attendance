@@ -10,5 +10,7 @@ export function loadConfig(env = process.env) {
   try { origin = new URL(env.APP_ORIGIN); } catch { throw new Error('Valid APP_ORIGIN is required'); }
   if (!['http:', 'https:'].includes(origin.protocol) || origin.origin !== env.APP_ORIGIN || (nodeEnv === 'production' && origin.protocol !== 'https:')) throw new Error('APP_ORIGIN must be an origin using HTTPS in production');
   if ((env.APP_TIMEZONE || 'Asia/Kolkata') !== 'Asia/Kolkata') throw new Error('APP_TIMEZONE must be Asia/Kolkata');
-  return { nodeEnv, port, mongoUri: env.MONGODB_URI, appOrigin: origin.origin, timezone: 'Asia/Kolkata' };
+  const trustProxyHops = env.TRUST_PROXY_HOPS === undefined || env.TRUST_PROXY_HOPS === '' ? 0 : Number(env.TRUST_PROXY_HOPS);
+  if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 3) throw new Error('TRUST_PROXY_HOPS must be between 0 and 3');
+  return { nodeEnv, port, mongoUri: env.MONGODB_URI, appOrigin: origin.origin, timezone: 'Asia/Kolkata', trustProxyHops };
 }

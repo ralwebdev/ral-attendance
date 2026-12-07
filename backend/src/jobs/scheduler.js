@@ -3,13 +3,16 @@ import { connectDatabase } from '../config/database.js';
 import { schedulingModels } from '../modules/scheduling/models.js';
 import { runScheduler } from '../modules/scheduling/service.js';
 import { validDate } from '../modules/scheduling/time.js';
+import { ensureIndexes } from '../config/indexes.js';
 
 try {
   const config = loadConfig();
   const startDate = process.env.SCHEDULER_START_DATE;
   if (!startDate || !validDate(startDate)) throw new Error('SCHEDULER_START_DATE is required');
   await connectDatabase(config.mongoUri);
-  await Promise.all(schedulingModels.map(model => model.createIndexes()));
+  const mode = process.env.DB_INDEX_MODE || (config.nodeEnv === 'production' ? 'verify' : 'create');
+  if (config.nodeEnv === 'production' && mode !== 'verify') throw new Error('Production requires index verification mode');
+  await ensureIndexes(schedulingModels, mode);
   let running = false;
   async function tick() {
     if (running) return; running = true;

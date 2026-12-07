@@ -10,14 +10,23 @@ import { initializeAuditHead } from './modules/audit/service.js';
 import { IdempotencyReceipt } from './modules/attendance/models.js';
 import { loadAttendancePolicy } from './modules/attendance/policy.js';
 import { issueModels } from './modules/issues/models.js';
+import { RateLimitCounter } from './middlewares/rate-limit-store.js';
+import { createClockHealth } from './config/clock-health.js';
+import { readCheckpoint, verifyAuditChain } from './modules/audit/verification.js';
+import { ensureIndexes } from './config/indexes.js';
 import nodemailer from 'nodemailer';
 
 try {
   const config = loadConfig();
   const authConfig = loadAuthConfig();
   await connectDatabase(config.mongoUri);
-  await Promise.all([User.createIndexes(), RefreshSession.createIndexes(), IdempotencyReceipt.createIndexes(), ...[...directoryModels, ...schedulingModels, ...auditModels, ...issueModels].map(model => model.createIndexes())]);
+  const indexMode = process.env.DB_INDEX_MODE || (config.nodeEnv === 'production' ? 'verify' : 'create');
+  if (config.nodeEnv === 'production' && indexMode !== 'verify') throw new Error('Production requires index verification mode');
+  await ensureIndexes([User, RefreshSession, IdempotencyReceipt, RateLimitCounter, ...directoryModels, ...schedulingModels, ...auditModels, ...issueModels], indexMode);
   await initializeAuditHead();
+  const auditCheck = await verifyAuditChain(await readCheckpoint());
+  if (auditCheck.valid === false || (config.nodeEnv === 'production' && !['VERIFIED', 'UNANCHORED_TAIL'].includes(auditCheck.status))) throw new Error('Audit verification failed or trusted checkpoint is unavailable');
+  if (auditCheck.valid !== true) console.warn(JSON.stringify({ level: 'warn', message: 'Audit chain is not fully covered by an external checkpoint', status: auditCheck.status }));
   let sendReset;
   if (process.env.SMTP_HOST && process.env.SMTP_PORT && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.EMAIL_FROM) {
     const transport = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT), secure: Number(process.env.SMTP_PORT) === 465, requireTLS: true, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } });
@@ -25,7 +34,17 @@ try {
   }
   const attendancePolicy = loadAttendancePolicy();
   if (!attendancePolicy) console.warn(JSON.stringify({ level: 'warn', message: 'Attendance punches unavailable: policy configuration is incomplete or invalid' }));
-  createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy }).listen(config.port, () => console.log(JSON.stringify({ level: 'info', message: 'API listening', port: config.port })));
+  const clockHealth = createClockHealth();
+  let lastClockStatus;
+  async function refreshClock() {
+    await clockHealth.refresh();
+    const status = clockHealth.get().status;
+    if (status !== lastClockStatus) console.log(JSON.stringify({ level: status === 'SYNCHRONIZED' ? 'info' : 'warn', message: 'Server clock health changed', status }));
+    lastClockStatus = status;
+  }
+  await refreshClock();
+  setInterval(() => { refreshClock().catch(() => {}); }, 30000).unref();
+  createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy, clockHealth }).listen(config.port, () => console.log(JSON.stringify({ level: 'info', message: 'API listening', port: config.port })));
 } catch {
   console.error(JSON.stringify({ level: 'error', message: 'Startup failed: check configuration and database connectivity' }));
   process.exitCode = 1;

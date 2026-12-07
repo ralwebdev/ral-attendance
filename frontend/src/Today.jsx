@@ -23,7 +23,7 @@ export default function Today({ api, role, userId }) {
       const response = await api(path, 'POST', body, key);
       sessionStorage.removeItem(slot);
       const data = response.data;
-      setMessage(`${label} confirmed${data.clockInAt ? `: ${displayTime(data.clockInAt)}` : data.clockOutAt ? `: ${displayTime(data.clockOutAt)}` : data.markedAt ? `: ${displayTime(data.markedAt)}` : ''}.`);
+      setMessage(`${label} confirmed${data.clockInAt ? `: ${displayTime(data.clockInAt)}` : data.clockOutAt ? `: ${displayTime(data.clockOutAt)}` : data.markedAt ? `: ${displayTime(data.markedAt)}` : ''}.${data.clockHealth && data.clockHealth !== 'SYNCHRONIZED' ? ' Server clock health could not be verified; review is required.' : ''}`);
       await load(); if (selected && role !== 'STUDENT') await roster(selected);
     } catch (e) {
       if (e.status && e.status < 500 && e.status !== 401) sessionStorage.removeItem(slot);

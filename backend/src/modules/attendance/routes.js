@@ -13,7 +13,7 @@ const fail = (req, res, status, code, message) => res.status(status).json({ erro
 const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res)).catch(next);
 const requestHash = request => createHash('sha256').update(canonicalJson(request)).digest('hex');
 
-export function createAttendance(auth, { attendancePolicy } = {}) {
+export function createAttendance(auth, { attendancePolicy, clockHealth } = {}) {
   const router = Router();
   async function mutate(req, res, operation, payload, callback) {
     const key = req.get('Idempotency-Key') || '';
@@ -43,7 +43,7 @@ export function createAttendance(auth, { attendancePolicy } = {}) {
     res.set('Cache-Control', 'no-store').json({ data: result.response, meta: {} });
   }
   const empty = z.object({}).strict();
-  router.get('/system/time', auth.authenticate, (_req, res) => res.set('Cache-Control', 'no-store').json({ data: { serverIsoTime: new Date().toISOString(), timezone: 'Asia/Kolkata' }, meta: {} }));
+  router.get('/system/time', auth.authenticate, (_req, res) => res.set('Cache-Control', 'no-store').json({ data: { serverIsoTime: new Date().toISOString(), timezone: 'Asia/Kolkata', clockHealth: clockHealth?.get() || { status: 'UNKNOWN', checkedAt: null } }, meta: {} }));
   router.get('/attendance/me', auth.authenticate, wrap(async (req, res) => {
     const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: id.optional() }).strict().safeParse(req.query);
     if (!query.success) return fail(req, res, 400, 'INVALID_REQUEST', 'Invalid pagination');
@@ -85,8 +85,9 @@ export function createAttendance(auth, { attendancePolicy } = {}) {
         const clientTime = req.get('X-Client-Time');
         const parsedClient = /^\d{1,16}$/.test(clientTime || '') ? Number(clientTime) : null;
         const drift = parsedClient === null ? {} : { clockDriftDetected: Math.abs(serverTimestamp.getTime() - parsedClient) > 60000, clientDriftSeconds: Math.round((parsedClient - serverTimestamp.getTime()) / 1000) };
-        const audit = await appendAudit({ actorId, subjectId: actorId, sessionId, action: operation, payload: { recordId: String(record._id), ...(clockOut ? {} : { selfStatus: status }), policy: attendancePolicy, ...drift }, serverTimestamp }, session);
-        return { response: { recordId: String(record._id), status: clockOut ? record.status : record.status === 'PENDING' ? status : record.status, ...(clockOut ? { clockOutAt: serverTimestamp.toISOString() } : { clockInAt: serverTimestamp.toISOString(), selfStatus: status }), source: clockOut ? record.source : 'SELF', auditHash: audit.hash } };
+        const clock = clockHealth?.get() || { status: 'UNKNOWN', checkedAt: null };
+        const audit = await appendAudit({ actorId, subjectId: actorId, sessionId, action: operation, payload: { recordId: String(record._id), ...(clockOut ? {} : { selfStatus: status }), policy: attendancePolicy, clockHealth: clock, ...drift }, serverTimestamp }, session);
+        return { response: { recordId: String(record._id), status: clockOut ? record.status : record.status === 'PENDING' ? status : record.status, ...(clockOut ? { clockOutAt: serverTimestamp.toISOString() } : { clockInAt: serverTimestamp.toISOString(), selfStatus: status }), source: clockOut ? record.source : 'SELF', auditHash: audit.hash, clockHealth: clock.status } };
       });
     }));
   }
