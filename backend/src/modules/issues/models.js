@@ -1,0 +1,17 @@
+import mongoose from 'mongoose';
+const { Schema } = mongoose;
+const ref = model => ({ type: Schema.Types.ObjectId, ref: model, required: true });
+const issueSchema = new Schema({ sessionId: ref('ClassSession'), reporterId: ref('User'), subjectId: ref('User'), type: { type: String, enum: ['DELAYED', 'POSTPONED', 'TEACHER_ABSENT', 'EARLY_COMPLETION', 'STUDENT_ABSENT'], required: true }, note: { type: String, default: '' }, status: { type: String, enum: ['OPEN', 'CONFIRMED', 'REJECTED', 'RESOLVED'], default: 'OPEN' }, reviewerId: { type: Schema.Types.ObjectId, ref: 'User' }, reviewedAt: Date, resolution: String, reviewHistory: { type: [Schema.Types.Mixed], default: [] }, version: { type: Number, default: 0 } }, { timestamps: true, collection: 'issue_reports' });
+issueSchema.index({ sessionId: 1, status: 1 });
+const outboxSchema = new Schema({ eventKey: { type: String, required: true, unique: true }, issueId: ref('IssueReport'), sessionId: ref('ClassSession'), type: { type: String, required: true }, state: { type: String, enum: ['PENDING', 'PROCESSING', 'COMPLETE', 'REVIEW_REQUIRED'], default: 'PENDING' }, nextAttemptAt: { type: Date, default: Date.now }, leaseUntil: Date, leaseOwner: String, payload: { type: Schema.Types.Mixed, required: true } }, { timestamps: true, collection: 'outbox_events' });
+outboxSchema.index({ state: 1, nextAttemptAt: 1 });
+const emailSchema = new Schema({ outboxId: ref('OutboxEvent'), recipient: { type: String, required: true }, status: { type: String, enum: ['PENDING', 'PROCESSING', 'ACCEPTED', 'DELIVERED', 'BOUNCED', 'FAILED', 'UNCERTAIN'], default: 'PENDING' }, attempts: { type: Number, default: 0 }, nextAttemptAt: { type: Date, default: Date.now }, attemptOwner: String, providerMessageId: String, lastErrorCode: String, acceptedAt: Date }, { timestamps: true, collection: 'email_logs' });
+emailSchema.index({ outboxId: 1, recipient: 1 }, { unique: true });
+const notificationSchema = new Schema({ userId: ref('User'), eventId: { type: Schema.Types.ObjectId, required: true }, type: { type: String, required: true }, issueId: ref('IssueReport'), readAt: Date }, { timestamps: true, collection: 'notifications' });
+notificationSchema.index({ userId: 1, readAt: 1 });
+notificationSchema.index({ userId: 1, eventId: 1 }, { unique: true });
+export const IssueReport = mongoose.models.IssueReport || mongoose.model('IssueReport', issueSchema);
+export const OutboxEvent = mongoose.models.OutboxEvent || mongoose.model('OutboxEvent', outboxSchema);
+export const EmailLog = mongoose.models.EmailLog || mongoose.model('EmailLog', emailSchema);
+export const Notification = mongoose.models.Notification || mongoose.model('Notification', notificationSchema);
+export const issueModels = [IssueReport, OutboxEvent, EmailLog, Notification];

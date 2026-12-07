@@ -110,4 +110,10 @@ describe.skipIf(!uri)('attendance with transactional audit', () => {
     for (let i = 1; i < appended.length; i++) expect(appended[i].prevHash).toBe(appended[i - 1].hash);
     expect((await AuditHead.findOne({ key: 'audit_head' })).sequence).toBe(before.sequence + 3);
   });
+  it('preserves a previously confirmed class exception when faculty clock in', async () => {
+    const row = await ClassSession.create({ scheduleId: new mongoose.Types.ObjectId(), batchId: new mongoose.Types.ObjectId(), teacherId: teacher._id, rosterIds: [], dateIST: '2026-12-07', mode: 'ONLINE', scheduledStartAt: new Date(Date.now() - 60000), scheduledEndAt: new Date(Date.now() + 3600000), locationOrLink: 'Room', classStatus: 'TEACHER_ABSENT' });
+    await AttendanceRecord.create({ sessionId: row._id, userId: teacher._id, role: 'FACULTY' });
+    expect((await post(staff, `/sessions/${row._id}/teacher/clock-in`, {})).status).toBe(200);
+    expect((await ClassSession.findById(row._id)).classStatus).toBe('TEACHER_ABSENT');
+  });
 });

@@ -75,7 +75,7 @@ export function createAttendance(auth, { attendancePolicy } = {}) {
         if (!record || (clockOut ? !record.clockInAt || record.clockOutAt : record.clockInAt)) return { conflict: true };
         const status = !clockOut && serverTimestamp.getTime() > classSession.scheduledStartAt.getTime() + attendancePolicy.grace * 60000 ? 'LATE' : 'PRESENT';
         const sessionChanges = {};
-        if (operation === 'FACULTY_CLOCK_IN') Object.assign(sessionChanges, { lifecycleStatus: 'IN_PROGRESS', actualStartAt: serverTimestamp, classStatus: status === 'LATE' ? 'DELAYED' : 'ON_TIME' });
+        if (operation === 'FACULTY_CLOCK_IN') Object.assign(sessionChanges, { lifecycleStatus: 'IN_PROGRESS', actualStartAt: serverTimestamp, ...(classSession.classStatus === 'SCHEDULED' ? { classStatus: status === 'LATE' ? 'DELAYED' : 'ON_TIME' } : {}) });
         if (clockOut) Object.assign(sessionChanges, { lifecycleStatus: 'COMPLETED', actualEndAt: serverTimestamp, ...(serverTimestamp.getTime() < classSession.scheduledEndAt.getTime() - attendancePolicy.earlyCompletion * 60000 ? { classStatus: 'EARLY_COMPLETION' } : {}) });
         const updatedSession = await ClassSession.updateOne({ _id: sessionId, version: classSession.version, lifecycleStatus: classSession.lifecycleStatus }, { ...(Object.keys(sessionChanges).length ? { $set: sessionChanges } : {}), $inc: { version: 1 } }, { session });
         if (!updatedSession.modifiedCount) return { conflict: true };

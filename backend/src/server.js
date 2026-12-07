@@ -9,13 +9,14 @@ import { auditModels } from './modules/audit/models.js';
 import { initializeAuditHead } from './modules/audit/service.js';
 import { IdempotencyReceipt } from './modules/attendance/models.js';
 import { loadAttendancePolicy } from './modules/attendance/policy.js';
+import { issueModels } from './modules/issues/models.js';
 import nodemailer from 'nodemailer';
 
 try {
   const config = loadConfig();
   const authConfig = loadAuthConfig();
   await connectDatabase(config.mongoUri);
-  await Promise.all([User.createIndexes(), RefreshSession.createIndexes(), IdempotencyReceipt.createIndexes(), ...[...directoryModels, ...schedulingModels, ...auditModels].map(model => model.createIndexes())]);
+  await Promise.all([User.createIndexes(), RefreshSession.createIndexes(), IdempotencyReceipt.createIndexes(), ...[...directoryModels, ...schedulingModels, ...auditModels, ...issueModels].map(model => model.createIndexes())]);
   await initializeAuditHead();
   let sendReset;
   if (process.env.SMTP_HOST && process.env.SMTP_PORT && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.EMAIL_FROM) {
