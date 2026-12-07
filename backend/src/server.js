@@ -3,13 +3,14 @@ import { loadConfig } from './config/env.js';
 import { connectDatabase, databaseReady } from './config/database.js';
 import { loadAuthConfig } from './modules/auth/config.js';
 import { User, RefreshSession } from './modules/auth/models.js';
+import { directoryModels } from './modules/directory/models.js';
 import nodemailer from 'nodemailer';
 
 try {
   const config = loadConfig();
   const authConfig = loadAuthConfig();
   await connectDatabase(config.mongoUri);
-  await Promise.all([User.createIndexes(), RefreshSession.createIndexes()]);
+  await Promise.all([User.createIndexes(), RefreshSession.createIndexes(), ...directoryModels.map(model => model.createIndexes())]);
   let sendReset;
   if (process.env.SMTP_HOST && process.env.SMTP_PORT && process.env.SMTP_USER && process.env.SMTP_PASSWORD && process.env.EMAIL_FROM) {
     const transport = nodemailer.createTransport({ host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT), secure: Number(process.env.SMTP_PORT) === 465, requireTLS: true, auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD } });

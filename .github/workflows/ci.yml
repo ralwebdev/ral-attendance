@@ -3,13 +3,9 @@ on: [push, pull_request]
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    services:
-      mongo:
-        image: mongo:7
-        ports:
-          - 27017:27017
     env:
-      TEST_MONGODB_URI: mongodb://127.0.0.1:27017
+      TEST_MONGODB_URI: mongodb://127.0.0.1:27017/?replicaSet=raltest
+      TEST_MONGODB_REPLICA_URI: mongodb://127.0.0.1:27017/?replicaSet=raltest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,5 +13,7 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: docker run --name ral-test-mongo -d -p 27017:27017 mongo:7 --replSet raltest --bind_ip_all
+      - run: node backend/scripts/init-test-replica.js
       - run: npm test
       - run: npm run build

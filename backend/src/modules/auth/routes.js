@@ -40,13 +40,14 @@ export function createAuth({ config, authConfig, sendReset }) {
     res.cookie('ral_csrf', value, { ...cookie, httpOnly: false });
     res.set('Cache-Control', 'no-store').json({ data: { csrfToken: value }, meta: {} });
   });
-  router.use((req, res, next) => {
+  const csrfProtection = (req, res, next) => {
     if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
     const supplied = req.get('X-CSRF-Token') || '';
     const stored = req.cookies.ral_csrf || '';
     if (req.get('Origin') !== config.appOrigin || !/^[a-f0-9]{64}$/.test(supplied) || !/^[a-f0-9]{64}$/.test(stored) || !timingSafeEqual(Buffer.from(supplied), Buffer.from(stored))) return fail(res, req, 403, 'CSRF_REJECTED', 'Request rejected');
     next();
-  });
+  };
+  router.use(csrfProtection);
   router.post('/login', limiter, wrap(async (req, res) => {
     if (!bodyIs(req.body, ['identifier', 'password']) || Buffer.byteLength(req.body.password) > 72) return fail(res, req, 400, 'INVALID_REQUEST', 'Invalid request');
     const identifier = req.body.identifier.trim();
@@ -92,5 +93,5 @@ export function createAuth({ config, authConfig, sendReset }) {
     clear(res);
     res.json({ data: { reset: true }, meta: {} });
   }));
-  return { router, authenticate, authorize };
+  return { router, authenticate, authorize, csrfProtection };
 }

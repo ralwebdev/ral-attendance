@@ -1,0 +1,16 @@
+import mongoose from 'mongoose';
+const { Schema } = mongoose;
+const ref = (model) => ({ type: Schema.Types.ObjectId, ref: model, required: true });
+const options = collection => ({ timestamps: true, collection });
+const facultySchema = new Schema({ userId: { ...ref('User'), unique: true } }, options('faculty_profiles'));
+const studentSchema = new Schema({ userId: { ...ref('User'), unique: true }, parentName: { type: String, required: true }, parentEmail: { type: String, required: true } }, options('student_profiles'));
+const courseSchema = new Schema({ code: { type: String, required: true, unique: true }, name: { type: String, required: true }, active: { type: Boolean, default: true } }, options('courses'));
+const batchSchema = new Schema({ batchCode: { type: String, required: true, unique: true }, courseId: ref('Course'), teacherId: ref('User'), mode: { type: String, enum: ['ONLINE', 'OFFLINE'], required: true }, locationOrLink: { type: String, required: true }, active: { type: Boolean, default: true } }, options('batches'));
+const enrollmentSchema = new Schema({ batchId: ref('Batch'), studentId: ref('User'), active: { type: Boolean, default: true }, enrolledAt: { type: Date, required: true } }, options('enrollments'));
+enrollmentSchema.index({ batchId: 1, studentId: 1 }, { unique: true });
+export const FacultyProfile = mongoose.models.FacultyProfile || mongoose.model('FacultyProfile', facultySchema);
+export const StudentProfile = mongoose.models.StudentProfile || mongoose.model('StudentProfile', studentSchema);
+export const Course = mongoose.models.Course || mongoose.model('Course', courseSchema);
+export const Batch = mongoose.models.Batch || mongoose.model('Batch', batchSchema);
+export const Enrollment = mongoose.models.Enrollment || mongoose.model('Enrollment', enrollmentSchema);
+export const directoryModels = [FacultyProfile, StudentProfile, Course, Batch, Enrollment];
