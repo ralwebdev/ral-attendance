@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Batch } from '../directory/models.js';
+import { Batch, Course } from '../directory/models.js';
 import { Schedule, ClassSession, AttendanceRecord, Holiday, SchedulerState } from './models.js';
 import { transact, createRecords } from './service.js';
-import { todayIST, previousDate, validDate } from './time.js';
+import { todayIST, previousDate, nextDate, weekday, istToUtc, validDate } from './time.js';
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
 const date = z.string().refine(validDate);
@@ -27,6 +27,37 @@ async function page(req, res, model, filter = {}) {
 }
 export function createScheduling(auth) {
   const router = Router();
+  router.get('/sessions/upcoming', auth.authenticate, auth.authorize('FACULTY'), wrap(async (req, res) => {
+    const from = nextDate(todayIST());
+    let until = from;
+    for (let i = 1; i < 30; i++) until = nextDate(until);
+    const batches = await Batch.find({ teacherId: req.user._id, active: true }).lean();
+    const batchIds = batches.map(batch => batch._id);
+    const [schedules, holidays, sessions, courses] = await Promise.all([
+      Schedule.find({ batchId: { $in: batchIds }, active: true, effectiveFrom: { $lte: until }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: from } }] }).lean(),
+      Holiday.find({ dateIST: { $gte: from, $lte: until } }).lean(),
+      ClassSession.find({ teacherId: req.user._id, dateIST: { $gte: from, $lte: until } }).lean(),
+      Course.find({ _id: { $in: batches.map(batch => batch.courseId) } }).lean()
+    ]);
+    const batchById = new Map(batches.map(batch => [String(batch._id), batch]));
+    const courseById = new Map(courses.map(course => [String(course._id), course.name]));
+    const holidayDates = new Set(holidays.map(holiday => holiday.dateIST));
+    const existing = new Set(sessions.map(session => `${session.scheduleId}:${session.scheduledStartAt.toISOString()}`));
+    const describe = batch => ({ batchCode: batch?.batchCode || 'Batch', courseName: courseById.get(String(batch?.courseId)) || '' });
+    const rows = sessions.map(session => ({ id: String(session._id), ...describe(batchById.get(String(session.batchId))), scheduledStartAt: session.scheduledStartAt, scheduledEndAt: session.scheduledEndAt, mode: session.mode, lifecycleStatus: session.lifecycleStatus }));
+    for (let date = from; date <= until; date = nextDate(date)) {
+      if (holidayDates.has(date)) continue;
+      for (const schedule of schedules) {
+        if (date < schedule.effectiveFrom || (schedule.effectiveTo && date > schedule.effectiveTo) || !schedule.weekdays.includes(weekday(date))) continue;
+        const start = istToUtc(date, schedule.startLocal);
+        if (existing.has(`${schedule._id}:${start.toISOString()}`)) continue;
+        const batch = batchById.get(String(schedule.batchId));
+        rows.push({ id: `${schedule._id}:${date}`, ...describe(batch), scheduledStartAt: start, scheduledEndAt: istToUtc(date, schedule.endLocal), mode: batch.mode, lifecycleStatus: 'SCHEDULED' });
+      }
+    }
+    rows.sort((a, b) => a.scheduledStartAt - b.scheduledStartAt);
+    res.set('Cache-Control', 'no-store').json({ data: rows, meta: { from, until } });
+  }));
   router.get('/sessions/today', auth.authenticate, wrap((req, res) => {
     const scope = ['ADMIN', 'CEO'].includes(req.user.role) ? {} : req.user.role === 'FACULTY' ? { teacherId: req.user._id } : req.user.role === 'STUDENT' ? { rosterIds: req.user._id } : { _id: null };
     return page(req, res, ClassSession, { dateIST: todayIST(), ...scope });

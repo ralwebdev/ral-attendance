@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import UpcomingCalendar from './UpcomingCalendar.jsx';
 import {
   AlertTriangleIcon,
   ArrowLeftIcon,
@@ -32,6 +33,8 @@ const ROSTER_FILTERS = ['ALL', 'PENDING', 'PRESENT', 'LATE', 'ABSENT', 'CONFLICT
 export default function FacultyClassesTab({
   user,
   sessions,
+  upcoming,
+  upcomingError,
   sessionsCursor,
   liveById,
   loading,
@@ -667,6 +670,22 @@ export default function FacultyClassesTab({
         <button type="button" className="sp-load-more" onClick={onLoadMoreSessions}>
           Load more classes
         </button>
+      )}
+
+      <div className="sp-section-head">
+        <div>
+          <h3>Upcoming classes</h3>
+          <p className="sp-section-sub">Scheduled dates for the next 30 days (IST). Recurring classes may change.</p>
+        </div>
+      </div>
+      {upcomingError ? (
+        <div className="sp-banner is-error" role="alert">
+          <span>{upcomingError}</span>
+        </div>
+      ) : !upcoming ? (
+        <div className="sp-skeleton" aria-busy="true" aria-label="Loading upcoming classes" />
+      ) : (
+        <UpcomingCalendar upcoming={upcoming} now={now} />
       )}
     </>
   );

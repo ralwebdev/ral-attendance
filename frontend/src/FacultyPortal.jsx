@@ -26,6 +26,8 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
   const [issueSessionId, setIssueSessionId] = useState('');
 
   const [sessions, setSessions] = useState(null);
+  const [upcoming, setUpcoming] = useState(null);
+  const [upcomingError, setUpcomingError] = useState('');
   const [sessionsCursor, setSessionsCursor] = useState(null);
   const [liveRows, setLiveRows] = useState([]);
   const [issues, setIssues] = useState([]);
@@ -53,13 +55,16 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
       if (silent) setRefreshing(true);
       else setLoading(true);
       try {
-        const [sessRes, liveRes, issueRes, notifRes, timeRes] = await Promise.all([
+        const [sessRes, liveRes, issueRes, notifRes, timeRes, upcomingRes] = await Promise.all([
           api('sessions/today?limit=50'),
           api('sessions/live?limit=50').catch(() => ({ data: { rows: [] } })),
           api('issues?limit=50'),
           api('notifications/me?limit=50'),
-          api('system/time').catch(() => null)
+          api('system/time').catch(() => null),
+          api('sessions/upcoming').catch(() => null)
         ]);
+        setUpcoming(upcomingRes ? upcomingRes.data : null);
+        setUpcomingError(upcomingRes ? '' : 'Unable to load upcoming classes. Refresh to try again.');
         setSessions(Array.isArray(sessRes?.data) ? sessRes.data : []);
         setSessionsCursor(sessRes?.meta?.nextCursor ?? null);
         setLiveRows(Array.isArray(liveRes?.data?.rows) ? liveRes.data.rows : []);
@@ -411,6 +416,8 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
           <FacultyClassesTab
             user={user}
             sessions={sessions}
+            upcoming={upcoming}
+            upcomingError={upcomingError}
             sessionsCursor={sessionsCursor}
             liveById={liveById}
             loading={loading}
