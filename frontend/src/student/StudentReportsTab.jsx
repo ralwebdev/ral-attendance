@@ -8,7 +8,10 @@ const MODE_OPTIONS = [
   { value: 'OFFLINE', label: 'Offline' }
 ];
 
-export default function StudentReportsTab({ download }) {
+export default function StudentReportsTab({
+  download,
+  description = 'All dates use Asia/Kolkata (IST). Exports include only your attendance records.'
+}) {
   const [from, setFrom] = useState(() => istDateString(-6));
   const [to, setTo] = useState(() => istDateString(0));
   const [mode, setMode] = useState('');
@@ -51,9 +54,7 @@ export default function StudentReportsTab({ download }) {
           <h3 id="student-reports-title" style={{ margin: 0, fontSize: '1.05rem' }}>
             Export attendance reports
           </h3>
-          <p className="sp-section-sub">
-            All dates use Asia/Kolkata (IST). Exports include only your attendance records.
-          </p>
+          <p className="sp-section-sub">{description}</p>
         </div>
 
         <div>

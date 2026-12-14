@@ -1425,10 +1425,156 @@ small {
   text-align: center;
 }
 
+/* ==========================================================================
+   FACULTY PORTAL EXTENSIONS
+   ========================================================================== */
+
+.fp-actions-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+}
+
+.fp-btn-dark {
+  background: var(--ink);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.2);
+}
+
+.fp-btn-dark:hover:not(:disabled) {
+  background: #1e293b;
+}
+
+.sp-btn-sm.is-danger {
+  background: var(--brand-soft);
+  border-color: var(--brand-border);
+  color: var(--brand-hover);
+}
+
+.sp-btn-sm.is-danger:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.fp-roster-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.fp-roster-controls {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.fp-bulk-card {
+  background: var(--surface);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--radius-lg);
+  padding: 0.95rem 1rem;
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 0.75rem;
+}
+
+.fp-bulk-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+.fp-bulk-actions {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.fp-student-id {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.fp-checkbox {
+  width: 1.35rem;
+  height: 1.35rem;
+  accent-color: var(--brand);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.fp-selected-card {
+  border-color: var(--brand);
+  box-shadow: 0 0 0 1px var(--brand);
+}
+
+.fp-mark-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.45rem;
+}
+
+.fp-mark-btn {
+  min-height: 2.6rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.65rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid transparent;
+}
+
+.fp-mark-btn.is-present {
+  background: var(--emerald-soft);
+  color: #047857;
+  border-color: var(--emerald-border);
+}
+
+.fp-mark-btn.is-present:hover:not(:disabled) {
+  background: #d1fae5;
+}
+
+.fp-mark-btn.is-late {
+  background: var(--amber-soft);
+  color: #b45309;
+  border-color: var(--amber-border);
+}
+
+.fp-mark-btn.is-late:hover:not(:disabled) {
+  background: #fef3c7;
+}
+
+.fp-mark-btn.is-absent {
+  background: var(--brand-soft);
+  color: #b91c1c;
+  border-color: var(--brand-border);
+}
+
+.fp-mark-btn.is-absent:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.fp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+.fp-inline-review {
+  margin-top: 0.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+  gap: 0.75rem;
+}
+
 /* Tablet & Desktop Breakpoints */
 @media (min-width: 640px) {
   .sp-date-grid,
   .sp-export-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .fp-actions-grid {
     grid-template-columns: repeat(2, 1fr);
   }
   .sp-signout-label {
@@ -1480,6 +1626,9 @@ small {
   }
   .sp-stat-grid {
     grid-template-columns: repeat(4, 1fr);
+  }
+  .fp-kpi-grid {
+    grid-template-columns: repeat(5, 1fr);
   }
 }
 
