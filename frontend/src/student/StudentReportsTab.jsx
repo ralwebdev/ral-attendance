@@ -10,6 +10,7 @@ const MODE_OPTIONS = [
 
 export default function StudentReportsTab({
   download,
+  includeAuditCsv = false,
   description = 'All dates use Asia/Kolkata (IST). Exports include only your attendance records.'
 }) {
   const [from, setFrom] = useState(() => istDateString(-6));
@@ -36,8 +37,12 @@ export default function StudentReportsTab({
     setNotice('');
     try {
       const params = new URLSearchParams({ from, to });
-      if (mode) params.set('mode', mode);
-      const filename = kind.endsWith('pdf') ? 'attendance.pdf' : 'attendance.csv';
+      if (mode && kind !== 'audit-csv') params.set('mode', mode);
+      const filename = kind.endsWith('pdf')
+        ? 'attendance.pdf'
+        : kind === 'audit-csv'
+          ? 'audit.csv'
+          : 'attendance.csv';
       await download(`reports/${kind}?${params}`, filename);
       setNotice(`${filename} downloaded (${from} to ${to}).`);
     } catch (e) {
@@ -188,6 +193,25 @@ export default function StudentReportsTab({
               </span>
             </span>
           </button>
+
+          {includeAuditCsv && (
+            <button
+              type="button"
+              className="sp-export-btn"
+              disabled={Boolean(busyKind)}
+              onClick={() => getReport('audit-csv')}
+            >
+              <span className="sp-export-meta">
+                <span className="sp-export-icon">
+                  <FileDownIcon width={20} height={20} />
+                </span>
+                <span>
+                  <strong>{busyKind === 'audit-csv' ? 'Preparing Audit CSV…' : 'Audit CSV'}</strong>
+                  <span>Hash-chained audit log export (mode filter ignored)</span>
+                </span>
+              </span>
+            </button>
+          )}
         </div>
       </section>
     </>

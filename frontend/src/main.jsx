@@ -10,6 +10,7 @@ import Reports from './Reports.jsx';
 import Audit from './Audit.jsx';
 import StudentPortal from './StudentPortal.jsx';
 import FacultyPortal from './FacultyPortal.jsx';
+import AdminPortal from './AdminPortal.jsx';
 import { EyeIcon, EyeOffIcon } from './student/Icons.jsx';
 
 let csrf = '';
@@ -167,6 +168,18 @@ function App() {
   if (user?.role === 'FACULTY') {
     return (
       <FacultyPortal
+        user={user}
+        api={directoryRequest}
+        download={downloadReport}
+        onLogout={logout}
+        loggingOut={busy}
+      />
+    );
+  }
+
+  if (user?.role === 'ADMIN') {
+    return (
+      <AdminPortal
         user={user}
         api={directoryRequest}
         download={downloadReport}
