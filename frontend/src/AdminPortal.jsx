@@ -452,6 +452,7 @@ export default function AdminPortal({ user, api, download, onLogout, loggingOut 
         </nav>
 
         <main className="ap-content">
+          <div className="sp-toast-stack ap-toast-stack">
           {error && (
             <div className="sp-banner is-error" role="alert">
               <span>{error}</span>
@@ -470,6 +471,7 @@ export default function AdminPortal({ user, api, download, onLogout, loggingOut 
             </div>
           )}
 
+          </div>
           {tab === 'monitor' && (
             <AdminMonitorTab api={api} onInspectSession={inspectSessionFromMonitor} />
           )}

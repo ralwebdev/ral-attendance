@@ -713,6 +713,32 @@ small {
 }
 
 /* Alert / Status Banners */
+.sp-toast-stack {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  width: min(26rem, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  gap: .5rem;
+  pointer-events: none;
+}
+.sp-toast-stack:empty { display: none; }
+.sp-toast-stack .sp-banner {
+  pointer-events: auto;
+  align-items: center;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, .18);
+  max-height: min(40vh, 16rem);
+  overflow: auto;
+}
+.sp-toast-stack .sp-banner > span { min-width: 0; overflow-wrap: anywhere; }
+.sp-toast-stack .sp-banner-close { flex-shrink: 0; min-height: 2.75rem; }
+.ap-toast-stack { bottom: calc(1rem + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) {
+  .sp-toast-stack { bottom: 1.5rem; }
+}
 .sp-banner {
   display: flex;
   align-items: flex-start;

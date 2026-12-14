@@ -344,6 +344,7 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
           })}
         </nav>
 
+        <div className="sp-toast-stack">
         {error && (
           <div className="sp-banner is-error" role="alert">
             <span>{error}</span>
@@ -372,6 +373,7 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
           </div>
         )}
 
+        </div>
         {tab === 'today' && (
           <StudentTodayTab
             user={user}

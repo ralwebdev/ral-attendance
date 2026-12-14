@@ -384,6 +384,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
           })}
         </nav>
 
+        <div className="sp-toast-stack">
         {error && (
           <div className="sp-banner is-error" role="alert">
             <span>{error}</span>
@@ -412,6 +413,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
           </div>
         )}
 
+        </div>
         {tab === 'classes' && (
           <FacultyClassesTab
             user={user}
