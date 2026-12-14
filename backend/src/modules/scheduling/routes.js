@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { Batch, Course } from '../directory/models.js';
+import { Batch, Course, Enrollment } from '../directory/models.js';
+import { User } from '../auth/models.js';
 import { Schedule, ClassSession, AttendanceRecord, Holiday, SchedulerState } from './models.js';
 import { transact, createRecords } from './service.js';
 import { todayIST, previousDate, nextDate, weekday, istToUtc, validDate } from './time.js';
@@ -33,18 +34,29 @@ export function createScheduling(auth) {
     for (let i = 1; i < 30; i++) until = nextDate(until);
     const batches = await Batch.find({ teacherId: req.user._id, active: true }).lean();
     const batchIds = batches.map(batch => batch._id);
-    const [schedules, holidays, sessions, courses] = await Promise.all([
+    const [schedules, holidays, sessions, courses, enrollments] = await Promise.all([
       Schedule.find({ batchId: { $in: batchIds }, active: true, effectiveFrom: { $lte: until }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: from } }] }).lean(),
       Holiday.find({ dateIST: { $gte: from, $lte: until } }).lean(),
       ClassSession.find({ teacherId: req.user._id, dateIST: { $gte: from, $lte: until } }).lean(),
-      Course.find({ _id: { $in: batches.map(batch => batch.courseId) } }).lean()
+      Course.find({ _id: { $in: batches.map(batch => batch.courseId) } }).lean(),
+      Enrollment.find({ batchId: { $in: batchIds }, active: true }).lean()
     ]);
+    const students = await User.find({ _id: { $in: [...enrollments.map(enrollment => enrollment.studentId), ...sessions.flatMap(session => session.rosterIds)] }, role: 'STUDENT' }).select('name isActive').lean();
+    const studentById = new Map(students.map(student => [String(student._id), student]));
+    const namesFor = ids => ids.map(id => studentById.get(String(id))?.name).filter(Boolean).sort((a, b) => a.localeCompare(b));
+    const studentsByBatch = new Map();
+    for (const enrollment of enrollments) {
+      if (!studentById.get(String(enrollment.studentId))?.isActive) continue;
+      const key = String(enrollment.batchId);
+      if (!studentsByBatch.has(key)) studentsByBatch.set(key, []);
+      studentsByBatch.get(key).push(enrollment.studentId);
+    }
     const batchById = new Map(batches.map(batch => [String(batch._id), batch]));
     const courseById = new Map(courses.map(course => [String(course._id), course.name]));
     const holidayDates = new Set(holidays.map(holiday => holiday.dateIST));
     const existing = new Set(sessions.map(session => `${session.scheduleId}:${session.scheduledStartAt.toISOString()}`));
     const describe = batch => ({ batchCode: batch?.batchCode || 'Batch', courseName: courseById.get(String(batch?.courseId)) || '' });
-    const rows = sessions.map(session => ({ id: String(session._id), ...describe(batchById.get(String(session.batchId))), scheduledStartAt: session.scheduledStartAt, scheduledEndAt: session.scheduledEndAt, mode: session.mode, lifecycleStatus: session.lifecycleStatus }));
+    const rows = sessions.map(session => ({ id: String(session._id), ...describe(batchById.get(String(session.batchId))), scheduledStartAt: session.scheduledStartAt, scheduledEndAt: session.scheduledEndAt, mode: session.mode, lifecycleStatus: session.lifecycleStatus, studentNames: namesFor(session.rosterIds) }));
     for (let date = from; date <= until; date = nextDate(date)) {
       if (holidayDates.has(date)) continue;
       for (const schedule of schedules) {
@@ -52,7 +64,7 @@ export function createScheduling(auth) {
         const start = istToUtc(date, schedule.startLocal);
         if (existing.has(`${schedule._id}:${start.toISOString()}`)) continue;
         const batch = batchById.get(String(schedule.batchId));
-        rows.push({ id: `${schedule._id}:${date}`, ...describe(batch), scheduledStartAt: start, scheduledEndAt: istToUtc(date, schedule.endLocal), mode: batch.mode, lifecycleStatus: 'SCHEDULED' });
+        rows.push({ id: `${schedule._id}:${date}`, ...describe(batch), scheduledStartAt: start, scheduledEndAt: istToUtc(date, schedule.endLocal), mode: batch.mode, lifecycleStatus: 'SCHEDULED', studentNames: namesFor(studentsByBatch.get(String(batch._id)) || []) });
       }
     }
     rows.sort((a, b) => a.scheduledStartAt - b.scheduledStartAt);

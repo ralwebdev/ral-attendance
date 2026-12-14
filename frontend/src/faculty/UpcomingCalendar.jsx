@@ -54,6 +54,10 @@ function UpcomingClassCard({ row }) {
             {formatIstTime(row.scheduledStartAt)} – {formatIstTime(row.scheduledEndAt)} IST
           </span>
         </p>
+        <p className="fp-upcoming-students">
+          <strong>Students: </strong>
+          {row.studentNames?.length ? row.studentNames.join(', ') : 'No students enrolled'}
+        </p>
       </div>
     </article>
   );
