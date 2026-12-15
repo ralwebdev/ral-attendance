@@ -14,10 +14,12 @@ import StudentAlertsTab from './student/StudentAlertsTab.jsx';
 import StudentReportsTab from './student/StudentReportsTab.jsx';
 import AttendanceInstructions from './AttendanceInstructions.jsx';
 import UpcomingCalendar from './faculty/UpcomingCalendar.jsx';
+import Practice from './Practice.jsx';
 
 const TABS = [
   { id: 'today', label: 'Today', Icon: CalendarIcon },
   { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
+  { id: 'practice', label: 'Seat Booking', Icon: CalendarIcon },
   { id: 'history', label: 'History', Icon: HistoryIcon },
   { id: 'alerts', label: 'Alerts', Icon: BellIcon },
   { id: 'reports', label: 'Reports', Icon: FileDownIcon }
@@ -415,6 +417,7 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
             {upcomingError ? <p className="sp-banner is-error" role="alert">{upcomingError}</p> : !upcoming ? <div className="sp-skeleton" aria-busy="true" aria-label="Loading calendar" /> : <UpcomingCalendar upcoming={upcoming.data} holidays={upcoming.meta?.holidays || []} events={upcoming.meta?.events || []} now={now} showStudents={false} />}
           </section>
         )}
+        {tab === 'practice' && <Practice api={api} role="STUDENT" />}
 
         {tab === 'alerts' && (
           <StudentAlertsTab
@@ -436,7 +439,7 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
         {tab === 'reports' && <StudentReportsTab download={download} />}
       </main>
 
-      <nav className="sp-bottom-nav" aria-label="Mobile student navigation">
+      <nav className="sp-bottom-nav" aria-label="Mobile student navigation" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
         {TABS.map(({ id, label, Icon }) => {
           const active = tab === id;
           return (

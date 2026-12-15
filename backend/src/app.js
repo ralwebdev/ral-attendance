@@ -9,6 +9,7 @@ import { createAttendance } from './modules/attendance/routes.js';
 import { createIssues } from './modules/issues/routes.js';
 import { createReports } from './modules/reports/routes.js';
 import { createAudit } from './modules/audit/routes.js';
+import { createPractice } from './modules/practice/routes.js';
 
 export function createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy, clockHealth }) {
   const app = express();
@@ -30,6 +31,7 @@ export function createApp({ databaseReady, config, authConfig, sendReset, attend
     app.use('/api/v1', createIssues(auth));
     app.use('/api/v1', createAttendance(auth, { attendancePolicy, clockHealth }));
     app.use('/api/v1', createScheduling(auth));
+    app.use('/api/v1', createPractice(auth));
     app.use('/api/v1', createDirectory(auth));
   }
   app.get('/health', (_req, res) => res.json({ data: { status: 'ok' }, meta: {} }));

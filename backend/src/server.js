@@ -14,6 +14,7 @@ import { RateLimitCounter } from './middlewares/rate-limit-store.js';
 import { createClockHealth } from './config/clock-health.js';
 import { readCheckpoint, verifyAuditChain } from './modules/audit/verification.js';
 import { ensureIndexes } from './config/indexes.js';
+import { practiceModels } from './modules/practice/models.js';
 import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 
@@ -27,7 +28,7 @@ try {
   startupStage = 'database indexes';
   const indexMode = process.env.DB_INDEX_MODE || (config.nodeEnv === 'production' ? 'verify' : 'create');
   if (config.nodeEnv === 'production' && indexMode !== 'verify') throw new Error('Production requires index verification mode');
-  await ensureIndexes([User, RefreshSession, IdempotencyReceipt, RateLimitCounter, ...directoryModels, ...schedulingModels, ...auditModels, ...issueModels], indexMode);
+  await ensureIndexes([User, RefreshSession, IdempotencyReceipt, RateLimitCounter, ...directoryModels, ...schedulingModels, ...auditModels, ...issueModels, ...practiceModels], indexMode);
   startupStage = 'audit verification';
   await initializeAuditHead();
   const auditCheck = await verifyAuditChain(await readCheckpoint());

@@ -13,10 +13,12 @@ import FacultyClassesTab from './faculty/FacultyClassesTab.jsx';
 import FacultyMonitorTab from './faculty/FacultyMonitorTab.jsx';
 import FacultyAlertsTab from './faculty/FacultyAlertsTab.jsx';
 import AttendanceInstructions from './AttendanceInstructions.jsx';
+import Practice from './Practice.jsx';
 
 const TABS = [
   { id: 'classes', label: 'Classes', Icon: CalendarIcon },
   { id: 'monitor', label: 'Monitor', Icon: ActivityIcon },
+  { id: 'practice', label: 'Seat Booking', Icon: CalendarIcon },
   { id: 'alerts', label: 'Issues', Icon: BellIcon },
   { id: 'reports', label: 'Reports', Icon: FileDownIcon }
 ];
@@ -448,6 +450,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
         )}
 
         {tab === 'monitor' && <FacultyMonitorTab api={api} />}
+        {tab === 'practice' && <Practice api={api} role="FACULTY" />}
 
         {tab === 'alerts' && (
           <FacultyAlertsTab
@@ -477,7 +480,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
         )}
       </main>
 
-      <nav className="sp-bottom-nav" aria-label="Mobile faculty navigation">
+      <nav className="sp-bottom-nav" aria-label="Mobile faculty navigation" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }}>
         {TABS.map(({ id, label, Icon }) => {
           const active = tab === id;
           return (

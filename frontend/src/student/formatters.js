@@ -101,7 +101,10 @@ export function statusTone(status) {
     case 'CONFIRMED':
     case 'RESOLVED':
     case 'COMPLETED':
+    case 'CHECKED_IN':
       return 'is-emerald';
+    case 'BOOKED':
+      return 'is-blue';
     case 'LATE':
     case 'DELAYED':
     case 'OPEN':
@@ -159,4 +162,59 @@ export function computeAttendanceStats(records = []) {
   const attended = counts.PRESENT + counts.LATE;
   const rate = decided > 0 ? Math.round((attended / decided) * 100) : null;
   return { ...counts, total: records.length, decided, attended, rate };
+}
+
+export function addMinutesToHhmm(hhmm, deltaMinutes) {
+  if (!/^\d{2}:\d{2}$/.test(hhmm || '')) return null;
+  const [h, m] = hhmm.split(':').map(Number);
+  const total = h * 60 + m + deltaMinutes;
+  if (total < 0 || total >= 24 * 60) return null;
+  const nh = String(Math.floor(total / 60)).padStart(2, '0');
+  const nm = String(total % 60).padStart(2, '0');
+  return `${nh}:${nm}`;
+}
+
+export function formatHhmm12h(hhmm) {
+  if (!/^\d{2}:\d{2}$/.test(hhmm || '')) return hhmm || '';
+  const [h, m] = hhmm.split(':').map(Number);
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 || 12;
+  return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+}
+
+export function buildPracticeSlots(durationMinutes = 60) {
+  const slots = [];
+  for (let hour = 8; hour <= 21; hour++) {
+    const startLocal = `${String(hour).padStart(2, '0')}:00`;
+    const endLocal = addMinutesToHhmm(startLocal, durationMinutes);
+    if (!endLocal || endLocal > '22:30') continue;
+    slots.push({ startLocal, endLocal });
+  }
+  return slots;
+}
+
+export function isSlotFutureIst(dateIST, startLocal, baseDate = new Date()) {
+  if (!dateIST || !/^\d{2}:\d{2}$/.test(startLocal || '')) return false;
+  return new Date(`${dateIST}T${startLocal}:00+05:30`).getTime() > baseDate.getTime();
+}
+
+export function formatPracticeDayLabel(dateIST, index) {
+  const d = new Date(`${dateIST}T12:00:00+05:30`);
+  const weekday = new Intl.DateTimeFormat('en-IN', {
+    weekday: 'short',
+    timeZone: IST
+  }).format(d);
+  const dayNum = new Intl.DateTimeFormat('en-IN', {
+    day: 'numeric',
+    timeZone: IST
+  }).format(d);
+  const month = new Intl.DateTimeFormat('en-IN', {
+    month: 'short',
+    timeZone: IST
+  }).format(d);
+  return {
+    top: index === 0 ? 'Today' : index === 1 ? 'Tomorrow' : weekday,
+    date: `${dayNum} ${month}`,
+    full: formatIstFullDate(d)
+  };
 }

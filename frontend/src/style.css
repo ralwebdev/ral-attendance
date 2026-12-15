@@ -1105,7 +1105,8 @@ small {
   border: 1px solid transparent;
 }
 
-.sp-pill.is-online {
+.sp-pill.is-online,
+.sp-pill.is-blue {
   background: var(--blue-soft);
   color: #1d4ed8;
   border-color: var(--blue-border);
@@ -2603,3 +2604,303 @@ small {
   }
 }
 .fp-upcoming-students { margin: .65rem 0 0; color: #475569; font-size: .82rem; line-height: 1.5; overflow-wrap: anywhere; }
+
+/* ==========================================================================
+   PRACTICE SEAT BOOKING — WHATSAPP-BUSINESS STYLE TOGGLES & TIME SLOTS
+   ========================================================================== */
+
+.pr-section {
+  display: grid;
+  gap: 1rem;
+}
+
+.pr-days-strip {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: none;
+}
+
+.pr-days-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.pr-day-tile {
+  flex: 1 0 5.65rem;
+  display: grid;
+  justify-items: start;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--ink);
+  text-align: left;
+  min-height: auto;
+}
+
+.pr-day-tile:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.pr-day-tile.is-open:not(.is-selected) {
+  background: #ffffff;
+  border-color: #bbf7d0;
+}
+
+.pr-day-tile.is-selected {
+  background: #ecfdf5;
+  border-color: #059669;
+  box-shadow: 0 0 0 1px #059669;
+}
+
+.pr-day-top {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.pr-day-tile.is-selected .pr-day-top {
+  color: #047857;
+}
+
+.pr-day-date {
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pr-day-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.71rem;
+  font-weight: 600;
+}
+
+.pr-day-status.is-open {
+  color: #047857;
+}
+
+.pr-day-status.is-closed {
+  color: var(--ink-soft);
+}
+
+.pr-status-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: currentColor;
+  display: inline-block;
+}
+
+/* WhatsApp Business style toggle switch */
+.wa-toggle-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.85rem;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+}
+
+.wa-toggle-text {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.wa-toggle-text strong {
+  font-size: 0.88rem;
+  color: var(--ink);
+}
+
+.wa-toggle-text span {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+}
+
+.wa-switch-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.wa-switch-label {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+
+.wa-switch {
+  position: relative;
+  width: 3.15rem;
+  height: 1.8rem;
+  min-height: 1.8rem;
+  padding: 0.18rem;
+  border-radius: 999px;
+  background: #cbd5e1;
+  border: 0;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: background-color 180ms ease;
+}
+
+.wa-switch:hover:not(:disabled) {
+  background: #94a3b8;
+}
+
+.wa-switch.is-on {
+  background: #25d366;
+}
+
+.wa-switch.is-on:hover:not(:disabled) {
+  background: #1fb857;
+}
+
+.wa-switch-thumb {
+  width: 1.44rem;
+  height: 1.44rem;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.24);
+  transform: translateX(0);
+  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.wa-switch.is-on .wa-switch-thumb {
+  transform: translateX(1.35rem);
+}
+
+.pr-field-label {
+  display: block;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #334155;
+  margin-bottom: 0.45rem;
+}
+
+.pr-duration-row {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.pr-slots-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.pr-slot-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.65rem 0.5rem;
+  min-height: 3.1rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.pr-slot-chip:hover:not(:disabled) {
+  background: #ecfdf5;
+  border-color: #10b981;
+}
+
+.pr-slot-chip.is-selected {
+  background: #ecfdf5;
+  border-color: #059669;
+  color: #065f46;
+  box-shadow: 0 0 0 1px #059669;
+  font-weight: 700;
+}
+
+.pr-slot-chip:disabled {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  color: #94a3b8;
+  cursor: not-allowed;
+  opacity: 0.75;
+}
+
+.pr-slot-chip.is-booked {
+  background: var(--blue-soft);
+  border-color: var(--blue-border);
+  color: #1d4ed8;
+}
+
+.pr-slot-tag {
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.pr-summary-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.75rem;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.84rem;
+}
+
+.pr-pass-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.85rem;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+}
+
+.pr-pass-box > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.pr-pass-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-soft);
+}
+
+.pr-pass-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.12em;
+  color: var(--ink);
+}
+
+@media (min-width: 640px) {
+  .pr-slots-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .pr-slots-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

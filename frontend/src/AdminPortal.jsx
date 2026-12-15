@@ -24,12 +24,14 @@ import AdminDirectoryTab from './admin/AdminDirectoryTab.jsx';
 import AdminSchedulingTab from './admin/AdminSchedulingTab.jsx';
 import AdminIssuesTab from './admin/AdminIssuesTab.jsx';
 import AdminAuditTab from './admin/AdminAuditTab.jsx';
+import Practice from './Practice.jsx';
 
 const NAV_ITEMS = [
   { id: 'monitor', label: 'Live Monitor', Icon: ActivityIcon },
   { id: 'today', label: 'Today & Rosters', Icon: UsersIcon },
   { id: 'directory', label: 'Directory', Icon: FolderIcon },
   { id: 'scheduling', label: 'Scheduling', Icon: CalendarIcon },
+  { id: 'practice', label: 'Seat Booking', Icon: CalendarIcon },
   { id: 'issues', label: 'Issues & Queue', Icon: BellIcon },
   { id: 'reports', label: 'Reports', Icon: FileDownIcon },
   { id: 'audit', label: 'Audit Trail', Icon: ShieldCheckIcon }
@@ -497,6 +499,7 @@ export default function AdminPortal({ user, api, download, onLogout, loggingOut 
           {tab === 'directory' && <AdminDirectoryTab api={api} />}
 
           {tab === 'scheduling' && <AdminSchedulingTab api={api} />}
+          {tab === 'practice' && <Practice api={api} role="ADMIN" />}
 
           {tab === 'issues' && (
             <AdminIssuesTab
