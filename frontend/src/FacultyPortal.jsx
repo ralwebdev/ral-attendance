@@ -28,6 +28,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
 
   const [sessions, setSessions] = useState(null);
   const [upcoming, setUpcoming] = useState(null);
+  const [holidays, setHolidays] = useState([]);
   const [upcomingError, setUpcomingError] = useState('');
   const [sessionsCursor, setSessionsCursor] = useState(null);
   const [liveRows, setLiveRows] = useState([]);
@@ -65,6 +66,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
           api('sessions/upcoming').catch(() => null)
         ]);
         setUpcoming(upcomingRes ? upcomingRes.data : null);
+        setHolidays(upcomingRes?.meta?.holidays || []);
         setUpcomingError(upcomingRes ? '' : 'Unable to load upcoming classes. Refresh to try again.');
         setSessions(Array.isArray(sessRes?.data) ? sessRes.data : []);
         setSessionsCursor(sessRes?.meta?.nextCursor ?? null);
@@ -422,6 +424,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
             user={user}
             sessions={sessions}
             upcoming={upcoming}
+            holidays={holidays}
             upcomingError={upcomingError}
             sessionsCursor={sessionsCursor}
             liveById={liveById}

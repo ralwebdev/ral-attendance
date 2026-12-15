@@ -85,6 +85,13 @@ describe.skipIf(!uri)('scheduling with MongoDB transactions', () => {
     const future = nextDate(nextDate(tomorrow));
     await Holiday.create({ dateIST: future, name: 'Holiday' });
     expect((await generateDay(future)).holiday).toBe(true);
+    const facultyAgent = request.agent(app);
+    const facultyCsrf = (await facultyAgent.get('/api/v1/auth/csrf')).body.data.csrfToken;
+    await facultyAgent.post('/api/v1/auth/login').set('Origin', config.appOrigin).set('X-CSRF-Token', facultyCsrf).send({ identifier: 'F', password: 'administrator-password' });
+    const upcoming = await facultyAgent.get('/api/v1/sessions/upcoming');
+    expect(upcoming.status).toBe(200);
+    expect(upcoming.body.meta.holidays).toContainEqual({ dateIST: future, name: 'Holiday' });
+    expect(upcoming.body.data.filter(row => row.scheduledStartAt.startsWith(future))).toHaveLength(0);
     const today = todayIST(); const noon = new Date(`${today}T12:00:00+05:30`);
     const result = await runScheduler({ startDate: previousDate(today), now: noon });
     expect(result.missed).toEqual([previousDate(today)]);

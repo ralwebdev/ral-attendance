@@ -36,7 +36,7 @@ export function createScheduling(auth) {
     const batchIds = batches.map(batch => batch._id);
     const [schedules, holidays, sessions, courses, enrollments] = await Promise.all([
       Schedule.find({ batchId: { $in: batchIds }, active: true, effectiveFrom: { $lte: until }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: from } }] }).lean(),
-      Holiday.find({ dateIST: { $gte: from, $lte: until } }).lean(),
+      Holiday.find({ dateIST: { $gte: `${from.slice(0, 7)}-01`, $lte: `${until.slice(0, 7)}-31` } }).lean(),
       ClassSession.find({ teacherId: req.user._id, dateIST: { $gte: from, $lte: until } }).lean(),
       Course.find({ _id: { $in: batches.map(batch => batch.courseId) } }).lean(),
       Enrollment.find({ batchId: { $in: batchIds }, active: true }).lean()
@@ -68,7 +68,7 @@ export function createScheduling(auth) {
       }
     }
     rows.sort((a, b) => a.scheduledStartAt - b.scheduledStartAt);
-    res.set('Cache-Control', 'no-store').json({ data: rows, meta: { from, until } });
+    res.set('Cache-Control', 'no-store').json({ data: rows, meta: { from, until, holidays: holidays.map(({ dateIST, name }) => ({ dateIST, name })) } });
   }));
   router.get('/sessions/today', auth.authenticate, wrap((req, res) => {
     const scope = ['ADMIN', 'CEO'].includes(req.user.role) ? {} : req.user.role === 'FACULTY' ? { teacherId: req.user._id } : req.user.role === 'STUDENT' ? { rosterIds: req.user._id } : { _id: null };

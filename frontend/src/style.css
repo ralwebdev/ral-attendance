@@ -2436,6 +2436,17 @@ small {
   cursor: default;
 }
 
+.fp-calendar-day.is-holiday,
+.fp-calendar-day.is-holiday:hover:not(:disabled),
+.fp-calendar-day.is-holiday:disabled {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  color: #b91c1c;
+}
+.fp-calendar-day.is-holiday.is-selected { box-shadow: 0 0 0 1px #dc2626; }
+.fp-calendar-holiday-label { color: #b91c1c; font-size: 0.65rem; font-weight: 700; }
+.fp-holiday-detail { color: #b91c1c; font-weight: 600; }
+
 .fp-calendar-day.is-outside {
   visibility: hidden;
   pointer-events: none;
@@ -2491,6 +2502,7 @@ small {
   background: #d1fae5;
   border: 1.5px solid var(--emerald);
 }
+.fp-legend-dot.is-holiday { background: #dc2626; }
 
 .fp-calendar-details {
   display: grid;
