@@ -113,8 +113,8 @@ export default function Practice({ api, role }) {
     );
   }
 
-  const dayOpen = Boolean(selectedDay && selectedDay.capacity > 0);
-  const adminDayOpen = capacity !== '' ? Number(capacity) > 0 : dayOpen;
+  const dayOpen = Boolean(selectedDay && !selectedDay.closedReason && selectedDay.capacity > 0);
+  const adminDayOpen = capacity !== '' ? Number(capacity) > 0 : Boolean(selectedDay?.capacity > 0);
 
   return (
     <section aria-labelledby="practice-title" className="pr-section">
@@ -122,6 +122,7 @@ export default function Practice({ api, role }) {
         <div>
           <h3 id="practice-title">Seat Booking</h3>
           <p className="sp-section-sub">Today and the next six days · all times IST</p>
+          <p className="sp-section-sub">{data?.office ? `Regular office hours: ${data.office.open}–${data.office.close} IST.${data.office.saturday ? ` Saturday: ${data.office.saturday.open}–${data.office.saturday.close} IST.` : ''} Closed weekdays: ${data.office.closedWeekdays.join(', ') || 'none'}.` : 'Office hours are not configured.'}</p>
         </div>
         <button
           className="sp-btn-sm"
@@ -169,7 +170,7 @@ export default function Practice({ api, role }) {
                 </p>
               </div>
               <span className={`sp-pill ${dayOpen ? 'is-emerald' : 'is-slate'}`}>
-                {selectedDay
+                {selectedDay?.closedReason ? 'Closed' : selectedDay?.capacity != null
                   ? selectedDay.capacity > 0
                     ? `${selectedDay.capacity} seats · ${selectedDay.peakBooked} peak`
                     : 'Closed'
@@ -182,7 +183,7 @@ export default function Practice({ api, role }) {
                 const item = dayMap.get(day);
                 const info = formatPracticeDayLabel(day, idx);
                 const isSelected = day === date;
-                const isOpen = Boolean(item && item.capacity > 0);
+                const isOpen = Boolean(item && !item.closedReason && item.capacity > 0);
                 return (
                   <button
                     key={day}
@@ -196,13 +197,16 @@ export default function Practice({ api, role }) {
                     <strong className="pr-day-date">{info.date}</strong>
                     <span className={`pr-day-status ${isOpen ? 'is-open' : 'is-closed'}`}>
                       <i className="pr-status-dot" aria-hidden="true" />
-                      {item ? (item.capacity > 0 ? `${item.capacity} seats` : 'Closed') : 'Unset'}
+                      {item?.closedReason ? 'Closed' : item?.capacity != null ? (item.capacity > 0 ? `${item.capacity} seats` : 'Closed') : 'Unset'}
                     </span>
                   </button>
                 );
               })}
             </div>
           </div>
+
+          {selectedDay?.closedReason && <p className="sp-banner is-info" role="status">{selectedDay.closedReason}</p>}
+          {!selectedDay?.closedReason && selectedDay?.events?.filter(event => !event.allDay).map((event, index) => <p className="sp-banner is-info" key={`${event.name}-${index}`}>Event: {event.name} · {event.startLocal}–{event.endLocal} IST. Seat booking is unavailable during this time.</p>)}
 
           {/* Admin Daily Capacity Editor */}
           {role === 'ADMIN' && (
@@ -223,7 +227,7 @@ export default function Practice({ api, role }) {
                     Set daily capacity · {selectedDayInfo.full}
                   </h4>
                   <p className="sp-section-sub">
-                    Toggle availability open/closed or set the number of seats
+                    Set capacity for the date. Office closures and events still apply.
                   </p>
                 </div>
 
@@ -277,7 +281,7 @@ export default function Practice({ api, role }) {
                     required
                     value={capacity}
                     onChange={e => setCapacity(e.target.value)}
-                    placeholder={selectedDay ? String(selectedDay.capacity) : 'Not configured'}
+                    placeholder={selectedDay?.capacity != null ? String(selectedDay.capacity) : 'Not configured'}
                   />
                 </label>
               </div>
@@ -305,9 +309,9 @@ export default function Practice({ api, role }) {
               {!dayOpen && (
                 <div className="sp-banner is-info" role="status">
                   <span>
-                    {selectedDay
+                    {selectedDay?.closedReason || (selectedDay?.capacity != null
                       ? 'This date is currently closed for seat bookings (0 seats). Pick another day marked in green.'
-                      : 'Seat capacity has not been opened for this date yet. Pick another day marked in green.'}
+                      : 'Seat capacity has not been opened for this date yet. Pick another day marked in green.')}
                   </span>
                 </div>
               )}
@@ -439,6 +443,8 @@ export default function Practice({ api, role }) {
                         {humanizeToken(booking.status)}
                       </span>
                     </div>
+
+                    {booking.blockedReason && <p className="sp-banner is-info" role="status">Entry unavailable: {booking.blockedReason}. Contact the administrator or cancel this booking.</p>}
 
                     {(booking.checkedInAt || booking.checkedOutAt) && (
                       <div className="sp-location-box">

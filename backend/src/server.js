@@ -15,6 +15,7 @@ import { createClockHealth } from './config/clock-health.js';
 import { readCheckpoint, verifyAuditChain } from './modules/audit/verification.js';
 import { ensureIndexes } from './config/indexes.js';
 import { practiceModels } from './modules/practice/models.js';
+import { loadOfficePolicy } from './modules/practice/policy.js';
 import nodemailer from 'nodemailer';
 import mongoose from 'mongoose';
 
@@ -41,6 +42,8 @@ try {
   }
   const attendancePolicy = loadAttendancePolicy();
   if (!attendancePolicy) console.warn(JSON.stringify({ level: 'warn', message: 'Attendance punches unavailable: policy configuration is incomplete or invalid' }));
+  const officePolicy = loadOfficePolicy();
+  if (!officePolicy) console.warn(JSON.stringify({ level: 'warn', message: 'Seat booking unavailable: office hours configuration is incomplete or invalid' }));
   const clockHealth = createClockHealth();
   let lastClockStatus;
   async function refreshClock() {
@@ -52,7 +55,7 @@ try {
   await refreshClock();
   setInterval(() => { refreshClock().catch(() => {}); }, 30000).unref();
   startupStage = 'API listener';
-  const server = createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy, clockHealth }).listen(config.port, () => console.log(JSON.stringify({ level: 'info', message: 'API listening', port: config.port })));
+  const server = createApp({ databaseReady, config, authConfig, sendReset, attendancePolicy, clockHealth, officePolicy }).listen(config.port, () => console.log(JSON.stringify({ level: 'info', message: 'API listening', port: config.port })));
   server.on('error', async error => {
     console.error(JSON.stringify({ level: 'error', message: 'Startup failed', stage: 'API listener', detail: error.code || error.name }));
     process.exitCode = 1;

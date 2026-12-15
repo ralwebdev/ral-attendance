@@ -3,9 +3,10 @@ import { randomInt } from 'node:crypto';
 import rateLimit from 'express-rate-limit';
 import { z } from 'zod';
 import { PracticeDay, PracticeBooking } from './models.js';
-import { peakOccupancy } from './policy.js';
+import { peakOccupancy, officeClosure } from './policy.js';
 import { transact } from '../scheduling/service.js';
-import { todayIST, nextDate, validDate, istToUtc, timeIST } from '../scheduling/time.js';
+import { todayIST, nextDate, validDate, istToUtc, timeIST, weekday } from '../scheduling/time.js';
+import { Holiday, InstitutionEvent } from '../scheduling/models.js';
 import { MongoRateLimitStore } from '../../middlewares/rate-limit-store.js';
 
 const fail = (req, res, status, code, message) => res.status(status).json({ error: { code, message, requestId: req.requestId } });
@@ -15,21 +16,31 @@ const horizon = () => { const start = todayIST(); let end = start; for (let i = 
 const code = () => String(randomInt(100000000, 1000000000));
 const limiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, store: new MongoRateLimitStore('practice-verification'), standardHeaders: 'draft-7', legacyHeaders: false, handler: (req, res) => fail(req, res, 429, 'RATE_LIMITED', 'Too many verification attempts') });
 
-export function createPractice(auth) {
+export function createPractice(auth, officePolicy = null) {
   const router = Router();
   const noStore = res => res.set('Cache-Control', 'no-store');
   router.get('/practice', auth.authenticate, auth.authorize('ADMIN', 'FACULTY', 'STUDENT'), wrap(async (req, res) => {
     const { start, end } = horizon();
-    const days = await PracticeDay.find({ dateIST: { $gte: start, $lte: end } }).lean();
+    const [days, holidays, events] = await Promise.all([
+      PracticeDay.find({ dateIST: { $gte: start, $lte: end } }).lean(),
+      Holiday.find({ dateIST: { $gte: start, $lte: end } }).lean(),
+      InstitutionEvent.find({ dateIST: { $gte: start, $lte: end } }).lean()
+    ]);
     const student = req.user.role === 'STUDENT';
     const bookings = await PracticeBooking.find(student ? { studentId: req.user._id, $or: [{ dateIST: { $gte: start, $lte: end } }, { status: 'CHECKED_IN' }] } : { $or: [{ dateIST: { $gte: start, $lte: end } }, { status: 'CHECKED_IN' }] }).populate('studentId', 'name userId').sort({ dateIST: 1, startLocal: 1 }).lean();
     const all = await PracticeBooking.find({ dateIST: { $gte: start, $lte: end }, status: { $in: ['BOOKED', 'CHECKED_IN'] } }).select('dateIST startLocal endLocal').lean();
-    const availability = days.map(day => ({ dateIST: day.dateIST, capacity: day.capacity, peakBooked: peakOccupancy(all.filter(item => item.dateIST === day.dateIST)) }));
+    const availability = [];
+    for (let day = start; day <= end; day = nextDate(day)) {
+      const configured = days.find(item => item.dateIST === day);
+      const dayEvents = events.filter(item => item.dateIST === day);
+      availability.push({ dateIST: day, capacity: configured?.capacity ?? null, peakBooked: peakOccupancy(all.filter(item => item.dateIST === day)), closedReason: officeClosure(officePolicy, day, weekday(day), holidays.find(item => item.dateIST === day), dayEvents), events: dayEvents.map(({ name, allDay, startLocal, endLocal }) => ({ name, allDay, startLocal, endLocal })) });
+    }
     const visible = bookings.map(item => {
       const { entryCode, exitCode, ...rest } = item;
-      return student ? { ...rest, ...(item.status === 'BOOKED' ? { entryCode } : {}), ...(item.status === 'CHECKED_IN' ? { exitCode } : {}) } : rest;
+      const blockedReason = item.status === 'BOOKED' ? officeClosure(officePolicy, item.dateIST, weekday(item.dateIST), holidays.find(holiday => holiday.dateIST === item.dateIST), events.filter(event => event.dateIST === item.dateIST), item.startLocal, item.endLocal) : null;
+      return { ...rest, blockedReason, ...(student && item.status === 'BOOKED' ? { entryCode } : {}), ...(student && item.status === 'CHECKED_IN' ? { exitCode } : {}) };
     });
-    noStore(res).json({ data: { start, end, days: availability, bookings: visible }, meta: {} });
+    noStore(res).json({ data: { start, end, office: officePolicy, days: availability, bookings: visible }, meta: {} });
   }));
   router.put('/practice/days/:date', auth.authenticate, auth.authorize('ADMIN'), auth.csrfProtection, wrap(async (req, res) => {
     const input = z.object({ capacity: z.number().int().min(0).max(10000) }).strict().safeParse(req.body); const { start, end } = horizon();
@@ -49,6 +60,10 @@ export function createPractice(auth) {
     if (!input.success || input.data.dateIST < start || input.data.dateIST > end || input.data.startLocal >= input.data.endLocal || istToUtc(input.data.dateIST, input.data.startLocal) <= new Date()) return fail(req, res, 400, 'INVALID_REQUEST', 'Choose a future time slot within the next seven days');
     const data = input.data;
     const result = await transact(async session => {
+      const holiday = await Holiday.findOne({ dateIST: data.dateIST }).session(session).lean();
+      const events = await InstitutionEvent.find({ dateIST: data.dateIST }).session(session).lean();
+      const closure = officeClosure(officePolicy, data.dateIST, weekday(data.dateIST), holiday, events, data.startLocal, data.endLocal);
+      if (closure) return { closure };
       const day = await PracticeDay.findOneAndUpdate({ dateIST: data.dateIST }, { $inc: { version: 1 } }, { new: true, session }).lean();
       if (!day) return 'unavailable';
       const existing = await PracticeBooking.find({ dateIST: data.dateIST, status: { $in: ['BOOKED', 'CHECKED_IN'] } }).session(session).lean();
@@ -58,6 +73,7 @@ export function createPractice(auth) {
       const [booking] = await PracticeBooking.create([{ ...data, studentId: req.user._id, entryCode, exitCode }], { session });
       return booking;
     });
+    if (result?.closure) return fail(req, res, 409, 'OFFICE_CLOSED', result.closure);
     if (typeof result === 'string') return fail(req, res, 409, 'CONFLICT', result === 'unavailable' ? 'Capacity has not been configured for this date' : result === 'duplicate' ? 'You already have an overlapping booking' : 'No seats are available for this time slot');
     noStore(res).status(201).json({ data: { id: result._id }, meta: {} });
   }));
@@ -76,6 +92,9 @@ export function createPractice(auth) {
     const booking = entry ? await transact(async session => {
       const candidate = await PracticeBooking.findOne(match).session(session).lean();
       if (!candidate || timeIST(now) < candidate.startLocal || timeIST(now) >= candidate.endLocal) return null;
+      const holiday = await Holiday.findOne({ dateIST: candidate.dateIST }).session(session).lean();
+      const events = await InstitutionEvent.find({ dateIST: candidate.dateIST }).session(session).lean();
+      if (officeClosure(officePolicy, candidate.dateIST, weekday(candidate.dateIST), holiday, events, candidate.startLocal, candidate.endLocal)) return null;
       const day = await PracticeDay.findOneAndUpdate({ dateIST: candidate.dateIST }, { $inc: { version: 1 } }, { new: true, session }).lean();
       if (!day || await PracticeBooking.countDocuments({ status: 'CHECKED_IN' }).session(session) >= day.capacity) return null;
       return PracticeBooking.findOneAndUpdate(match, { $set: change }, { new: true, session }).lean();
