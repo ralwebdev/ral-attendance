@@ -28,21 +28,28 @@ async function page(req, res, model, filter = {}) {
 }
 export function createScheduling(auth) {
   const router = Router();
-  router.get('/sessions/upcoming', auth.authenticate, auth.authorize('FACULTY'), wrap(async (req, res) => {
+  router.get('/sessions/upcoming', auth.authenticate, auth.authorize('FACULTY', 'STUDENT'), wrap(async (req, res) => {
     const from = nextDate(todayIST());
     let until = from;
     for (let i = 1; i < 30; i++) until = nextDate(until);
-    const batches = await Batch.find({ teacherId: req.user._id, active: true }).lean();
+    const isStudent = req.user.role === 'STUDENT';
+    const studentEnrollments = isStudent ? await Enrollment.find({ studentId: req.user._id, active: true }).lean() : [];
+    const studentSessions = isStudent ? await ClassSession.find({ rosterIds: req.user._id, dateIST: { $gte: from, $lte: until } }).lean() : [];
+    const enrolledBatchIds = studentEnrollments.map(enrollment => enrollment.batchId);
+    const batches = isStudent
+      ? await Batch.find({ _id: { $in: [...enrolledBatchIds, ...studentSessions.map(session => session.batchId)] } }).lean()
+      : await Batch.find({ teacherId: req.user._id, active: true }).lean();
     const batchIds = batches.map(batch => batch._id);
+    const projectedBatchIds = isStudent ? batches.filter(batch => batch.active && enrolledBatchIds.some(id => String(id) === String(batch._id))).map(batch => batch._id) : batchIds;
     const [schedules, holidays, events, sessions, courses, enrollments] = await Promise.all([
-      Schedule.find({ batchId: { $in: batchIds }, active: true, effectiveFrom: { $lte: until }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: from } }] }).lean(),
+      Schedule.find({ batchId: { $in: projectedBatchIds }, active: true, effectiveFrom: { $lte: until }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: from } }] }).lean(),
       Holiday.find({ dateIST: { $gte: `${from.slice(0, 7)}-01`, $lte: `${until.slice(0, 7)}-31` } }).lean(),
       InstitutionEvent.find({ dateIST: { $gte: `${from.slice(0, 7)}-01`, $lte: `${until.slice(0, 7)}-31` } }).lean(),
-      ClassSession.find({ teacherId: req.user._id, dateIST: { $gte: from, $lte: until } }).lean(),
+      ClassSession.find({ ...(isStudent ? { batchId: { $in: projectedBatchIds } } : { teacherId: req.user._id }), dateIST: { $gte: from, $lte: until } }).lean(),
       Course.find({ _id: { $in: batches.map(batch => batch.courseId) } }).lean(),
-      Enrollment.find({ batchId: { $in: batchIds }, active: true }).lean()
+      isStudent ? Promise.resolve([]) : Enrollment.find({ batchId: { $in: batchIds }, active: true }).lean()
     ]);
-    const students = await User.find({ _id: { $in: [...enrollments.map(enrollment => enrollment.studentId), ...sessions.flatMap(session => session.rosterIds)] }, role: 'STUDENT' }).select('name isActive').lean();
+    const students = isStudent ? [] : await User.find({ _id: { $in: [...enrollments.map(enrollment => enrollment.studentId), ...sessions.flatMap(session => session.rosterIds)] }, role: 'STUDENT' }).select('name isActive').lean();
     const studentById = new Map(students.map(student => [String(student._id), student]));
     const namesFor = ids => ids.map(id => studentById.get(String(id))?.name).filter(Boolean).sort((a, b) => a.localeCompare(b));
     const studentsByBatch = new Map();
@@ -57,7 +64,8 @@ export function createScheduling(auth) {
     const holidayDates = new Set(holidays.map(holiday => holiday.dateIST));
     const existing = new Set(sessions.map(session => `${session.scheduleId}:${session.scheduledStartAt.toISOString()}`));
     const describe = batch => ({ batchCode: batch?.batchCode || 'Batch', courseName: courseById.get(String(batch?.courseId)) || '' });
-    const rows = sessions.map(session => ({ id: String(session._id), ...describe(batchById.get(String(session.batchId))), scheduledStartAt: session.scheduledStartAt, scheduledEndAt: session.scheduledEndAt, mode: session.mode, lifecycleStatus: session.lifecycleStatus, studentNames: namesFor(session.rosterIds) }));
+    const visibleSessions = isStudent ? studentSessions : sessions;
+    const rows = visibleSessions.map(session => ({ id: String(session._id), ...describe(batchById.get(String(session.batchId))), scheduledStartAt: session.scheduledStartAt, scheduledEndAt: session.scheduledEndAt, mode: session.mode, lifecycleStatus: session.lifecycleStatus, ...(isStudent ? {} : { studentNames: namesFor(session.rosterIds) }) }));
     for (let date = from; date <= until; date = nextDate(date)) {
       if (holidayDates.has(date)) continue;
       for (const schedule of schedules) {
@@ -66,7 +74,7 @@ export function createScheduling(auth) {
         const start = istToUtc(date, schedule.startLocal);
         if (existing.has(`${schedule._id}:${start.toISOString()}`)) continue;
         const batch = batchById.get(String(schedule.batchId));
-        rows.push({ id: `${schedule._id}:${date}`, ...describe(batch), scheduledStartAt: start, scheduledEndAt: istToUtc(date, schedule.endLocal), mode: batch.mode, lifecycleStatus: 'SCHEDULED', studentNames: namesFor(studentsByBatch.get(String(batch._id)) || []) });
+        rows.push({ id: `${schedule._id}:${date}`, ...describe(batch), scheduledStartAt: start, scheduledEndAt: istToUtc(date, schedule.endLocal), mode: batch.mode, lifecycleStatus: 'SCHEDULED', ...(isStudent ? {} : { studentNames: namesFor(studentsByBatch.get(String(batch._id)) || []) }) });
       }
     }
     rows.sort((a, b) => a.scheduledStartAt - b.scheduledStartAt);

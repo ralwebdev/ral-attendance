@@ -24,7 +24,7 @@ const monthLabel = date =>
     timeZone: 'UTC'
   }).format(date);
 
-function UpcomingClassCard({ row }) {
+function UpcomingClassCard({ row, showStudents }) {
   const isOnline = row.mode === 'ONLINE';
   const duration = formatDuration(row.scheduledStartAt, row.scheduledEndAt);
 
@@ -54,16 +54,16 @@ function UpcomingClassCard({ row }) {
             {formatIstTime(row.scheduledStartAt)} – {formatIstTime(row.scheduledEndAt)} IST
           </span>
         </p>
-        <p className="fp-upcoming-students">
+        {showStudents && <p className="fp-upcoming-students">
           <strong>Students: </strong>
           {row.studentNames?.length ? row.studentNames.join(', ') : 'No students enrolled'}
-        </p>
+        </p>}
       </div>
     </article>
   );
 }
 
-export default function UpcomingCalendar({ upcoming, holidays = [], events = [], now }) {
+export default function UpcomingCalendar({ upcoming, holidays = [], events = [], now, showStudents = true }) {
   const firstDay = istDateString(1, now);
   const lastDay = istDateString(30, now);
   const [viewMode, setViewMode] = useState('calendar');
@@ -162,7 +162,7 @@ export default function UpcomingCalendar({ upcoming, holidays = [], events = [],
                 </div>
                 <div className="sp-class-grid">
                   {items.map(row => (
-                    <UpcomingClassCard key={row.id} row={row} />
+                    <UpcomingClassCard key={row.id} row={row} showStudents={showStudents} />
                   ))}
                 </div>
               </section>
@@ -273,7 +273,7 @@ export default function UpcomingCalendar({ upcoming, holidays = [], events = [],
                 {!selectedHoliday && <p>Select a highlighted date with an emerald marker, or switch to Agenda view.</p>}
               </div>
             ) : (
-              selectedClasses.map(row => <UpcomingClassCard key={row.id} row={row} />)
+              selectedClasses.map(row => <UpcomingClassCard key={row.id} row={row} showStudents={showStudents} />)
             )}
           </section>
         </div>

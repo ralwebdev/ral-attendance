@@ -13,9 +13,11 @@ import StudentHistoryTab from './student/StudentHistoryTab.jsx';
 import StudentAlertsTab from './student/StudentAlertsTab.jsx';
 import StudentReportsTab from './student/StudentReportsTab.jsx';
 import AttendanceInstructions from './AttendanceInstructions.jsx';
+import UpcomingCalendar from './faculty/UpcomingCalendar.jsx';
 
 const TABS = [
   { id: 'today', label: 'Today', Icon: CalendarIcon },
+  { id: 'calendar', label: 'Calendar', Icon: CalendarIcon },
   { id: 'history', label: 'History', Icon: HistoryIcon },
   { id: 'alerts', label: 'Alerts', Icon: BellIcon },
   { id: 'reports', label: 'Reports', Icon: FileDownIcon }
@@ -27,6 +29,8 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
   const [issueSessionId, setIssueSessionId] = useState('');
 
   const [sessions, setSessions] = useState(null);
+  const [upcoming, setUpcoming] = useState(null);
+  const [upcomingError, setUpcomingError] = useState('');
   const [sessionsCursor, setSessionsCursor] = useState(null);
   const [history, setHistory] = useState(null);
   const [historyCursor, setHistoryCursor] = useState(null);
@@ -51,14 +55,17 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
       if (silent) setRefreshing(true);
       else setLoading(true);
       try {
-        const [sessRes, histRes, issueRes, notifRes, timeRes] = await Promise.all([
+        const [sessRes, histRes, issueRes, notifRes, timeRes, upcomingRes] = await Promise.all([
           api('sessions/today?limit=50'),
           api('attendance/me?limit=100'),
           api('issues?limit=50'),
           api('notifications/me?limit=50'),
-          api('system/time').catch(() => null)
+          api('system/time').catch(() => null),
+          api('sessions/upcoming').catch(() => null)
         ]);
         setSessions(sessRes.data);
+        setUpcoming(upcomingRes);
+        setUpcomingError(upcomingRes ? '' : 'Unable to load the calendar. Refresh to try again.');
         setSessionsCursor(sessRes.meta.nextCursor);
         setHistory(histRes.data);
         setHistoryCursor(histRes.meta.nextCursor);
@@ -400,6 +407,13 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
             loading={loading}
             onLoadMore={loadMoreHistory}
           />
+        )}
+
+        {tab === 'calendar' && (
+          <section aria-labelledby="student-calendar-title">
+            <div className="sp-section-head"><div><h3 id="student-calendar-title">Upcoming classes and events</h3><p className="sp-section-sub">Next 30 days · all times IST</p></div></div>
+            {upcomingError ? <p className="sp-banner is-error" role="alert">{upcomingError}</p> : !upcoming ? <div className="sp-skeleton" aria-busy="true" aria-label="Loading calendar" /> : <UpcomingCalendar upcoming={upcoming.data} holidays={upcoming.meta?.holidays || []} events={upcoming.meta?.events || []} now={now} showStudents={false} />}
+          </section>
         )}
 
         {tab === 'alerts' && (

@@ -73,7 +73,13 @@ describe.skipIf(!uri)('scheduling with MongoDB transactions', () => {
     for (let i = 0; i < 7; i++) followingWeek = nextDate(followingWeek);
     expect(upcoming.body.data.some(row => row.scheduledStartAt === istToUtc(followingWeek, '10:00').toISOString())).toBe(true);
     expect(upcoming.body.data.find(row => row.scheduledStartAt === istToUtc(followingWeek, '10:00').toISOString()).studentNames).toEqual(['Other', 'Student']);
-    expect((await otherAgent.get('/api/v1/sessions/upcoming')).status).toBe(403);
+    const studentUpcoming = await enrolledAgent.get('/api/v1/sessions/upcoming');
+    expect(studentUpcoming.status).toBe(200);
+    expect(studentUpcoming.body.data.some(row => row.id === String(original._id))).toBe(true);
+    expect(studentUpcoming.body.data.every(row => row.studentNames === undefined && row.rosterIds === undefined)).toBe(true);
+    const outsiderUpcoming = await otherAgent.get('/api/v1/sessions/upcoming');
+    expect(outsiderUpcoming.status).toBe(200);
+    expect(outsiderUpcoming.body.data.some(row => row.id === String(original._id) || row.scheduledStartAt === original.scheduledStartAt.toISOString())).toBe(false);
     expect((await post(`/sessions/${original._id}/reschedule`, { scheduledStartAt: start.toISOString(), scheduledEndAt: end.toISOString(), reason: 'Again' })).status).toBe(409);
     const revised = await agent.patch(`/api/v1/schedules/${schedule.body.data._id}`).set('Origin', config.appOrigin).set('X-CSRF-Token', csrf).send({ effectiveFrom: nextDate(tomorrow), startLocal: '14:00' });
     expect(revised.status).toBe(400); // end cannot precede start
