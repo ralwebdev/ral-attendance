@@ -12,6 +12,7 @@ import StudentReportsTab from './student/StudentReportsTab.jsx';
 import FacultyClassesTab from './faculty/FacultyClassesTab.jsx';
 import FacultyMonitorTab from './faculty/FacultyMonitorTab.jsx';
 import FacultyAlertsTab from './faculty/FacultyAlertsTab.jsx';
+import AttendanceInstructions from './AttendanceInstructions.jsx';
 
 const TABS = [
   { id: 'classes', label: 'Classes', Icon: CalendarIcon },
@@ -415,6 +416,8 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
 
         </div>
         {tab === 'classes' && (
+          <>
+          <AttendanceInstructions api={api} role="FACULTY" />
           <FacultyClassesTab
             user={user}
             sessions={sessions}
@@ -435,6 +438,7 @@ export default function FacultyPortal({ user, api, download, onLogout, loggingOu
             onAction={handleAttendanceAction}
             onReportIssueForSession={openIssueForSession}
           />
+          </>
         )}
 
         {tab === 'monitor' && <FacultyMonitorTab api={api} />}

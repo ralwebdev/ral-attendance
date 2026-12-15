@@ -12,6 +12,7 @@ import StudentTodayTab from './student/StudentTodayTab.jsx';
 import StudentHistoryTab from './student/StudentHistoryTab.jsx';
 import StudentAlertsTab from './student/StudentAlertsTab.jsx';
 import StudentReportsTab from './student/StudentReportsTab.jsx';
+import AttendanceInstructions from './AttendanceInstructions.jsx';
 
 const TABS = [
   { id: 'today', label: 'Today', Icon: CalendarIcon },
@@ -375,6 +376,8 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
 
         </div>
         {tab === 'today' && (
+          <>
+          <AttendanceInstructions api={api} role="STUDENT" />
           <StudentTodayTab
             user={user}
             sessions={sessions}
@@ -387,6 +390,7 @@ export default function StudentPortal({ user, api, download, onLogout, loggingOu
             onLoadMore={loadMoreSessions}
             onReportIssueForSession={openIssueForSession}
           />
+          </>
         )}
 
         {tab === 'history' && (

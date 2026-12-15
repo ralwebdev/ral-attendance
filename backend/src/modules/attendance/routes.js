@@ -44,6 +44,16 @@ export function createAttendance(auth, { attendancePolicy, clockHealth } = {}) {
   }
   const empty = z.object({}).strict();
   router.get('/system/time', auth.authenticate, (_req, res) => res.set('Cache-Control', 'no-store').json({ data: { serverIsoTime: new Date().toISOString(), timezone: 'Asia/Kolkata', clockHealth: clockHealth?.get() || { status: 'UNKNOWN', checkedAt: null } }, meta: {} }));
+  router.get('/attendance/policy', auth.authenticate, auth.authorize('FACULTY', 'STUDENT'), (req, res) => {
+    if (!attendancePolicy) return fail(req, res, 503, 'POLICY_UNAVAILABLE', 'Attendance policy is not configured');
+    const faculty = req.user.role === 'FACULTY';
+    return res.set('Cache-Control', 'no-store').json({ data: {
+      checkinOpenBeforeMinutes: faculty ? attendancePolicy.facultyOpen : attendancePolicy.studentOpen,
+      checkinCloseAfterMinutes: faculty ? attendancePolicy.facultyClose : attendancePolicy.studentClose,
+      graceMinutes: attendancePolicy.grace,
+      ...(faculty ? { earlyCompletionMinutes: attendancePolicy.earlyCompletion } : {})
+    }, meta: {} });
+  });
   router.get('/attendance/me', auth.authenticate, wrap(async (req, res) => {
     const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(25), cursor: id.optional() }).strict().safeParse(req.query);
     if (!query.success) return fail(req, res, 400, 'INVALID_REQUEST', 'Invalid pagination');
