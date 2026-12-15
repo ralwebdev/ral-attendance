@@ -7,6 +7,7 @@ export default function AdminSchedulingTab({ api }) {
   const [schedules, setSchedules] = useState([]);
   const [batches, setBatches] = useState([]);
   const [holidays, setHolidays] = useState([]);
+  const [events, setEvents] = useState([]);
   const [sessions, setSessions] = useState([]);
   const [missed, setMissed] = useState([]);
   const [error, setError] = useState('');
@@ -24,6 +25,7 @@ export default function AdminSchedulingTab({ api }) {
     effectiveTo: ''
   });
   const [holiday, setHoliday] = useState({ dateIST: '', name: '' });
+  const [institutionEvent, setInstitutionEvent] = useState({ dateIST: '', name: '', allDay: true, startLocal: '', endLocal: '' });
   const [revision, setRevision] = useState({
     id: '',
     effectiveFrom: '',
@@ -38,8 +40,8 @@ export default function AdminSchedulingTab({ api }) {
   });
 
   const load = useCallback(async () => {
-    const [a, b, c, d, e] = await Promise.all(
-      ['schedules', 'batches', 'holidays', 'sessions/today', 'scheduler/review'].map(path =>
+    const [a, b, c, d, e, f] = await Promise.all(
+      ['schedules', 'batches', 'holidays', 'sessions/today', 'scheduler/review', 'events'].map(path =>
         api(path)
       )
     );
@@ -48,6 +50,7 @@ export default function AdminSchedulingTab({ api }) {
     setHolidays(c.data);
     setSessions(d.data);
     setMissed(e.data.missedDates || []);
+    setEvents(f.data);
   }, [api]);
 
   useEffect(() => {
@@ -540,6 +543,26 @@ export default function AdminSchedulingTab({ api }) {
                 </table>
               </div>
             )}
+          </section>
+
+          <section className="sp-card">
+            <h4>Institution events</h4>
+            <p className="sp-section-sub">The institution remains open. Classes overlapping an event are not scheduled. Times are IST; events must be added before the date.</p>
+            <form onSubmit={e => submit(e, async () => {
+              const { dateIST, name, allDay, startLocal, endLocal } = institutionEvent;
+              await api('events', 'POST', { dateIST, name, allDay, ...(!allDay ? { startLocal, endLocal } : {}) });
+              setInstitutionEvent({ dateIST: '', name: '', allDay: true, startLocal: '', endLocal: '' });
+            }, 'Event added.')}>
+              <div className="sp-date-grid">
+                <label>Date<input type="date" required value={institutionEvent.dateIST} onChange={e => setInstitutionEvent({ ...institutionEvent, dateIST: e.target.value })} /></label>
+                <label>Event name<input required maxLength={120} value={institutionEvent.name} onChange={e => setInstitutionEvent({ ...institutionEvent, name: e.target.value })} /></label>
+                <label>Duration<select value={institutionEvent.allDay ? 'all' : 'timed'} onChange={e => setInstitutionEvent({ ...institutionEvent, allDay: e.target.value === 'all' })}><option value="all">All day</option><option value="timed">Specific time</option></select></label>
+                {!institutionEvent.allDay && <><label>Start time (IST)<input type="time" required value={institutionEvent.startLocal} onChange={e => setInstitutionEvent({ ...institutionEvent, startLocal: e.target.value })} /></label><label>End time (IST)<input type="time" required value={institutionEvent.endLocal} onChange={e => setInstitutionEvent({ ...institutionEvent, endLocal: e.target.value })} /></label></>}
+              </div>
+              <button type="submit" className="sp-btn-secondary" disabled={busy}>Add event</button>
+            </form>
+            {events.length > 0 && <div className="table-wrap"><table className="ap-table"><thead><tr><th scope="col">Date IST</th><th scope="col">Event</th><th scope="col">Time IST</th><th scope="col">Action</th></tr></thead><tbody>{events.map(item => <tr key={item._id}><td>{item.dateIST}</td><td>{item.name}</td><td>{item.allDay ? 'All day' : `${item.startLocal} – ${item.endLocal}`}</td><td><button type="button" className="sp-btn-sm is-danger" disabled={busy} onClick={e => submit(e, () => api(`events/${item._id}`, 'DELETE'), 'Future event removed.')}>Remove future event</button></td></tr>)}</tbody></table></div>}
+            <small>Lists display the first page; use API pagination for additional records.</small>
           </section>
 
           <section className="sp-card">

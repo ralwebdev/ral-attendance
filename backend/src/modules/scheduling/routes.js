@@ -2,8 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { Batch, Course, Enrollment } from '../directory/models.js';
 import { User } from '../auth/models.js';
-import { Schedule, ClassSession, AttendanceRecord, Holiday, SchedulerState } from './models.js';
-import { transact, createRecords } from './service.js';
+import { Schedule, ClassSession, AttendanceRecord, Holiday, InstitutionEvent, SchedulerState } from './models.js';
+import { transact, createRecords, eventOverlaps } from './service.js';
 import { todayIST, previousDate, nextDate, weekday, istToUtc, validDate } from './time.js';
 
 const id = z.string().regex(/^[a-f\d]{24}$/i);
@@ -34,9 +34,10 @@ export function createScheduling(auth) {
     for (let i = 1; i < 30; i++) until = nextDate(until);
     const batches = await Batch.find({ teacherId: req.user._id, active: true }).lean();
     const batchIds = batches.map(batch => batch._id);
-    const [schedules, holidays, sessions, courses, enrollments] = await Promise.all([
+    const [schedules, holidays, events, sessions, courses, enrollments] = await Promise.all([
       Schedule.find({ batchId: { $in: batchIds }, active: true, effectiveFrom: { $lte: until }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: from } }] }).lean(),
       Holiday.find({ dateIST: { $gte: `${from.slice(0, 7)}-01`, $lte: `${until.slice(0, 7)}-31` } }).lean(),
+      InstitutionEvent.find({ dateIST: { $gte: `${from.slice(0, 7)}-01`, $lte: `${until.slice(0, 7)}-31` } }).lean(),
       ClassSession.find({ teacherId: req.user._id, dateIST: { $gte: from, $lte: until } }).lean(),
       Course.find({ _id: { $in: batches.map(batch => batch.courseId) } }).lean(),
       Enrollment.find({ batchId: { $in: batchIds }, active: true }).lean()
@@ -61,6 +62,7 @@ export function createScheduling(auth) {
       if (holidayDates.has(date)) continue;
       for (const schedule of schedules) {
         if (date < schedule.effectiveFrom || (schedule.effectiveTo && date > schedule.effectiveTo) || !schedule.weekdays.includes(weekday(date))) continue;
+        if (events.some(event => event.dateIST === date && eventOverlaps(event, schedule.startLocal, schedule.endLocal))) continue;
         const start = istToUtc(date, schedule.startLocal);
         if (existing.has(`${schedule._id}:${start.toISOString()}`)) continue;
         const batch = batchById.get(String(schedule.batchId));
@@ -68,7 +70,7 @@ export function createScheduling(auth) {
       }
     }
     rows.sort((a, b) => a.scheduledStartAt - b.scheduledStartAt);
-    res.set('Cache-Control', 'no-store').json({ data: rows, meta: { from, until, holidays: holidays.map(({ dateIST, name }) => ({ dateIST, name })) } });
+    res.set('Cache-Control', 'no-store').json({ data: rows, meta: { from, until, holidays: holidays.map(({ dateIST, name }) => ({ dateIST, name })), events: events.map(({ dateIST, name, allDay, startLocal, endLocal }) => ({ dateIST, name, allDay, startLocal, endLocal })) } });
   }));
   router.get('/sessions/today', auth.authenticate, wrap((req, res) => {
     const scope = ['ADMIN', 'CEO'].includes(req.user.role) ? {} : req.user.role === 'FACULTY' ? { teacherId: req.user._id } : req.user.role === 'STUDENT' ? { rosterIds: req.user._id } : { _id: null };
@@ -83,6 +85,25 @@ export function createScheduling(auth) {
     res.set('Cache-Control', 'no-store').json({ data: row, meta: {} });
   }));
   const admin = [auth.authenticate, auth.authorize('ADMIN'), auth.csrfProtection];
+  router.get('/events', ...admin, wrap((req, res) => page(req, res, InstitutionEvent)));
+  router.post('/events', ...admin, wrap(async (req, res) => {
+    const schema = z.discriminatedUnion('allDay', [
+      z.object({ dateIST: date, name: z.string().trim().min(1).max(120), allDay: z.literal(true) }).strict(),
+      z.object({ dateIST: date, name: z.string().trim().min(1).max(120), allDay: z.literal(false), startLocal: time, endLocal: time }).strict()
+    ]);
+    const data = parse(schema, req.body, req, res); if (!data) return;
+    if (data.dateIST <= todayIST() || (!data.allDay && data.endLocal <= data.startLocal)) return fail(req, res, 400, 'INVALID_REQUEST', 'Events must be on a future date and end after they start on the same day');
+    const start = istToUtc(data.dateIST, data.allDay ? '00:00' : data.startLocal);
+    const end = data.allDay ? istToUtc(nextDate(data.dateIST), '00:00') : istToUtc(data.dateIST, data.endLocal);
+    if (await ClassSession.exists({ lifecycleStatus: { $in: ['SCHEDULED', 'IN_PROGRESS'] }, scheduledStartAt: { $lt: end }, scheduledEndAt: { $gt: start } })) return fail(req, res, 409, 'CONFLICT', 'An existing class overlaps this event; reschedule it first');
+    const row = await InstitutionEvent.create(data); res.status(201).json({ data: row, meta: {} });
+  }));
+  router.delete('/events/:id', ...admin, wrap(async (req, res) => {
+    if (!id.safeParse(req.params.id).success) return fail(req, res, 400, 'INVALID_REQUEST', 'Invalid identifier');
+    const row = await InstitutionEvent.findOneAndDelete({ _id: req.params.id, dateIST: { $gt: todayIST() } });
+    if (!row) return fail(req, res, 404, 'NOT_FOUND', 'Future event not found');
+    res.json({ data: { deleted: true }, meta: {} });
+  }));
   router.get('/schedules', ...admin, wrap((req, res) => page(req, res, Schedule)));
   router.post('/schedules', ...admin, wrap(async (req, res) => {
     const data = parse(createSchema, req.body, req, res); if (!data) return;
@@ -127,6 +148,8 @@ export function createScheduling(auth) {
     const data = parse(z.object({ scheduledStartAt: iso, scheduledEndAt: iso, reason: z.string().trim().min(1).max(500) }).strict(), req.body, req, res); if (!data) return;
     const start = new Date(data.scheduledStartAt), end = new Date(data.scheduledEndAt);
     if (start <= new Date() || end <= start) return fail(req, res, 400, 'INVALID_REQUEST', 'Replacement must have a valid future time');
+    const conflicts = await InstitutionEvent.find({ dateIST: { $gte: todayIST(start), $lte: todayIST(end) } }).lean();
+    if (conflicts.some(event => start < (event.allDay ? istToUtc(nextDate(event.dateIST), '00:00') : istToUtc(event.dateIST, event.endLocal)) && end > (event.allDay ? istToUtc(event.dateIST, '00:00') : istToUtc(event.dateIST, event.startLocal)))) return fail(req, res, 409, 'CONFLICT', 'Replacement overlaps an institution event');
     const result = await transact(async session => {
       const old = await ClassSession.findOne({ _id: req.params.id, lifecycleStatus: 'SCHEDULED', scheduledStartAt: { $gt: new Date() } }).session(session);
       if (!old || await AttendanceRecord.exists({ sessionId: old._id, status: { $ne: 'PENDING' } }).session(session)) return null;

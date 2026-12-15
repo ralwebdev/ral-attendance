@@ -63,7 +63,7 @@ function UpcomingClassCard({ row }) {
   );
 }
 
-export default function UpcomingCalendar({ upcoming, holidays = [], now }) {
+export default function UpcomingCalendar({ upcoming, holidays = [], events = [], now }) {
   const firstDay = istDateString(1, now);
   const lastDay = istDateString(30, now);
   const [viewMode, setViewMode] = useState('calendar');
@@ -106,6 +106,7 @@ export default function UpcomingCalendar({ upcoming, holidays = [], now }) {
   const selectedClasses = byDate.get(selected) || [];
   const holidayByDate = new Map(holidays.map(holiday => [holiday.dateIST, holiday.name]));
   const selectedHoliday = holidayByDate.get(selected);
+  const selectedEvents = events.filter(event => event.dateIST === selected);
   const moveMonth = target => {
     const key = dateKey(target);
     setSelectedDate(key < firstDay ? firstDay : key > lastDay ? lastDay : key);
@@ -208,20 +209,22 @@ export default function UpcomingCalendar({ upcoming, holidays = [], now }) {
                 const hasClasses = available && count > 0;
                 const isSelected = key === selected;
                 const holiday = inMonth && holidayByDate.get(key);
+                const dayEvents = inMonth ? events.filter(event => event.dateIST === key) : [];
 
                 return (
                   <button
                     key={key}
                     type="button"
-                    className={`fp-calendar-day${isSelected ? ' is-selected' : ''}${hasClasses ? ' has-classes' : ''}${holiday ? ' is-holiday' : ''}${!inMonth ? ' is-outside' : ''}`}
+                    className={`fp-calendar-day${isSelected ? ' is-selected' : ''}${hasClasses ? ' has-classes' : ''}${holiday ? ' is-holiday' : ''}${dayEvents.length ? ' has-event' : ''}${!inMonth ? ' is-outside' : ''}`}
                     disabled={!available}
                     aria-pressed={isSelected}
-                    aria-label={`${formatIstFullDate(new Date(`${key}T12:00:00+05:30`))}${holiday ? `, holiday: ${holiday}` : ''}, ${count} ${count === 1 ? 'class' : 'classes'}`}
-                    title={holiday || undefined}
+                    aria-label={`${formatIstFullDate(new Date(`${key}T12:00:00+05:30`))}${holiday ? `, holiday: ${holiday}` : ''}${dayEvents.length ? `, events: ${dayEvents.map(event => event.name).join(', ')}` : ''}, ${count} ${count === 1 ? 'class' : 'classes'}`}
+                    title={[holiday, ...dayEvents.map(event => event.name)].filter(Boolean).join(', ') || undefined}
                     onClick={() => setSelectedDate(key)}
                   >
                     <span className="fp-calendar-num">{date.getUTCDate()}</span>
                     {holiday && <span className="fp-calendar-holiday-label">Holiday</span>}
+                    {dayEvents.length > 0 && <span className="fp-calendar-event-label">Event</span>}
                     {hasClasses && (
                       <>
                         <span className="fp-calendar-dot" aria-hidden="true">
@@ -245,6 +248,7 @@ export default function UpcomingCalendar({ upcoming, holidays = [], now }) {
                 <i className="fp-legend-dot is-sel" /> Selected
               </span>
               <span><i className="fp-legend-dot is-holiday" /> Holiday</span>
+              <span><i className="fp-legend-dot is-event" /> Event</span>
               <span style={{ marginLeft: 'auto' }}>All dates IST</span>
             </div>
           </section>
@@ -258,6 +262,7 @@ export default function UpcomingCalendar({ upcoming, holidays = [], now }) {
             </div>
 
             {selectedHoliday && <p className="fp-holiday-detail">Holiday: {selectedHoliday}</p>}
+            {selectedEvents.map((event, index) => <p className="fp-event-detail" key={`${event.name}-${index}`}>Event: {event.name} · {event.allDay ? 'All day' : `${event.startLocal} – ${event.endLocal} IST`}</p>)}
 
             {selectedClasses.length === 0 ? (
               <div className="sp-empty">

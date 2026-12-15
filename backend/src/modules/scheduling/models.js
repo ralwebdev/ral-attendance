@@ -11,10 +11,12 @@ classSchema.index({ dateIST: 1, mode: 1 }); classSchema.index({ teacherId: 1, da
 const recordSchema = new Schema({ sessionId: ref('ClassSession'), userId: ref('User'), role: { type: String, enum: ['FACULTY', 'STUDENT'], required: true }, status: { type: String, enum: ['PENDING', 'PRESENT', 'LATE', 'ABSENT'], default: 'PENDING' }, selfStatus: { type: String, enum: ['PRESENT', 'LATE'] }, facultyStatus: { type: String, enum: ['PRESENT', 'LATE', 'ABSENT'] }, clockInAt: Date, clockOutAt: Date, markedAt: Date, markedBy: { type: Schema.Types.ObjectId, ref: 'User' }, source: { type: String, enum: ['SELF', 'FACULTY', 'SYSTEM', 'ADMIN_CORRECTION'] }, version: { type: Number, default: 0 }, corrections: { type: [Schema.Types.Mixed], default: [] } }, options('attendance_records'));
 recordSchema.index({ sessionId: 1, userId: 1 }, { unique: true }); recordSchema.index({ userId: 1, sessionId: 1 });
 const holidaySchema = new Schema({ dateIST: { type: String, required: true, unique: true }, name: { type: String, required: true } }, options('holidays'));
+const eventSchema = new Schema({ dateIST: { type: String, required: true }, name: { type: String, required: true }, allDay: { type: Boolean, required: true }, startLocal: String, endLocal: String }, options('institution_events'));
 const schedulerStateSchema = new Schema({ key: { type: String, unique: true, required: true }, leaseOwner: String, leaseUntil: Date, lastProcessedDate: String, missedDates: { type: [String], default: [] } }, options('scheduler_state'));
 export const Schedule = mongoose.models.Schedule || mongoose.model('Schedule', scheduleSchema);
 export const ClassSession = mongoose.models.ClassSession || mongoose.model('ClassSession', classSchema);
 export const AttendanceRecord = mongoose.models.AttendanceRecord || mongoose.model('AttendanceRecord', recordSchema);
 export const Holiday = mongoose.models.Holiday || mongoose.model('Holiday', holidaySchema);
+export const InstitutionEvent = mongoose.models.InstitutionEvent || mongoose.model('InstitutionEvent', eventSchema);
 export const SchedulerState = mongoose.models.SchedulerState || mongoose.model('SchedulerState', schedulerStateSchema);
-export const schedulingModels = [Schedule, ClassSession, AttendanceRecord, Holiday, SchedulerState];
+export const schedulingModels = [Schedule, ClassSession, AttendanceRecord, Holiday, InstitutionEvent, SchedulerState];

@@ -2446,6 +2446,18 @@ small {
 .fp-calendar-day.is-holiday.is-selected { box-shadow: 0 0 0 1px #dc2626; }
 .fp-calendar-holiday-label { color: #b91c1c; font-size: 0.65rem; font-weight: 700; }
 .fp-holiday-detail { color: #b91c1c; font-weight: 600; }
+.fp-calendar-day.has-event:not(.is-holiday),
+.fp-calendar-day.has-event:not(.is-holiday):hover:not(:disabled),
+.fp-calendar-day.has-event:not(.is-holiday):disabled {
+  background: #fef9c3;
+  border-color: #eab308;
+  color: #854d0e;
+}
+.fp-calendar-day.has-event:not(.is-holiday).is-selected { box-shadow: 0 0 0 1px #ca8a04; }
+.fp-calendar-day.has-event:not(.is-holiday) .fp-calendar-count { color: #854d0e; }
+.fp-calendar-day.has-event:not(.is-holiday) .fp-calendar-dot { background: #ca8a04; }
+.fp-calendar-event-label, .fp-event-detail { color: #92400e; font-weight: 700; }
+.fp-calendar-event-label { font-size: 0.65rem; }
 
 .fp-calendar-day.is-outside {
   visibility: hidden;
@@ -2503,6 +2515,7 @@ small {
   border: 1.5px solid var(--emerald);
 }
 .fp-legend-dot.is-holiday { background: #dc2626; }
+.fp-legend-dot.is-event { background: #d97706; }
 
 .fp-calendar-details {
   display: grid;

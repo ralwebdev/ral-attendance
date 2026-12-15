@@ -35,6 +35,7 @@ export default function FacultyClassesTab({
   sessions,
   upcoming,
   holidays,
+  events,
   upcomingError,
   sessionsCursor,
   liveById,
@@ -686,7 +687,7 @@ export default function FacultyClassesTab({
       ) : !upcoming ? (
         <div className="sp-skeleton" aria-busy="true" aria-label="Loading upcoming classes" />
       ) : (
-        <UpcomingCalendar upcoming={upcoming} holidays={holidays} now={now} />
+        <UpcomingCalendar upcoming={upcoming} holidays={holidays} events={events} now={now} />
       )}
     </>
   );

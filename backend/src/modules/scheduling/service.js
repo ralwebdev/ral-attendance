@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { randomUUID } from 'node:crypto';
 import { Batch, Enrollment } from '../directory/models.js';
 import { User } from '../auth/models.js';
-import { Schedule, ClassSession, AttendanceRecord, Holiday, SchedulerState } from './models.js';
+import { Schedule, ClassSession, AttendanceRecord, Holiday, InstitutionEvent, SchedulerState } from './models.js';
 import { istToUtc, nextDate, timeIST, todayIST, validDate, weekday } from './time.js';
 
 export async function transact(fn) { const session = await mongoose.startSession(); try { let output; await session.withTransaction(async () => { output = await fn(session); }); return output; } finally { await session.endSession(); } }
@@ -11,12 +11,16 @@ export async function createRecords(sessionDoc, dbSession) {
   await AttendanceRecord.insertMany(users.map(value => ({ sessionId: sessionDoc._id, ...value })), { session: dbSession });
 }
 
+export const eventOverlaps = (event, start, end) => event.allDay || (start < event.endLocal && end > event.startLocal);
+
 export async function generateDay(date) {
   if (!validDate(date)) throw new Error('Invalid date');
   if (await Holiday.exists({ dateIST: date })) return { holiday: true, created: 0 };
+  const events = await InstitutionEvent.find({ dateIST: date }).lean();
   const schedules = await Schedule.find({ active: true, weekdays: weekday(date), effectiveFrom: { $lte: date }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: date } }] }).lean();
   let created = 0;
   for (const schedule of schedules) {
+    if (events.some(event => eventOverlaps(event, schedule.startLocal, schedule.endLocal))) continue;
     const start = istToUtc(date, schedule.startLocal); const end = istToUtc(date, schedule.endLocal);
     try {
       const inserted = await transact(async session => {

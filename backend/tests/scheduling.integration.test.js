@@ -100,4 +100,20 @@ describe.skipIf(!uri)('scheduling with MongoDB transactions', () => {
     await SchedulerState.updateOne({ key: 'daily' }, { leaseOwner: 'other', leaseUntil: new Date(Date.now() + 60000) });
     expect((await runScheduler({ startDate: previousDate(today), now: noon })).acquired).toBe(false);
   });
+  it('blocks only classes overlapping a future event and exposes the event to faculty', async () => {
+    let eventDate = tomorrow;
+    for (let i = 0; i < 14; i++) eventDate = nextDate(eventDate);
+    expect((await post('/events', { dateIST: eventDate, name: 'Assembly', allDay: false, startLocal: '12:00', endLocal: '13:00' })).status).toBe(201);
+    expect((await post('/events', { dateIST: eventDate, name: 'Invalid', allDay: false, startLocal: '13:00', endLocal: '12:00' })).status).toBe(400);
+    const facultyAgent = request.agent(app); const token = (await facultyAgent.get('/api/v1/auth/csrf')).body.data.csrfToken;
+    await facultyAgent.post('/api/v1/auth/login').set('Origin', config.appOrigin).set('X-CSRF-Token', token).send({ identifier: 'F', password: 'administrator-password' });
+    const upcoming = await facultyAgent.get('/api/v1/sessions/upcoming');
+    expect(upcoming.body.meta.events).toContainEqual(expect.objectContaining({ dateIST: eventDate, name: 'Assembly' }));
+    expect(upcoming.body.data.some(row => row.scheduledStartAt === istToUtc(eventDate, '12:00').toISOString())).toBe(false);
+    expect(upcoming.body.data.some(row => row.scheduledStartAt === istToUtc(eventDate, '14:00').toISOString())).toBe(true);
+    await generateDay(eventDate);
+    expect(await ClassSession.countDocuments({ dateIST: eventDate, scheduledStartAt: istToUtc(eventDate, '12:00') })).toBe(0);
+    expect(await ClassSession.countDocuments({ dateIST: eventDate, scheduledStartAt: istToUtc(eventDate, '14:00') })).toBe(1);
+    expect((await post('/events', { dateIST: eventDate, name: 'Conflict', allDay: true })).status).toBe(409);
+  });
 });
