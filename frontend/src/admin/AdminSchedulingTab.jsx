@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatIstDateTime } from '../student/formatters.js';
+import { formatIstDateTime, istDateString } from '../student/formatters.js';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 export default function AdminSchedulingTab({ api }) {
   const [schedules, setSchedules] = useState([]);
+  const [showScheduleHistory, setShowScheduleHistory] = useState(false);
   const [batches, setBatches] = useState([]);
   const [holidays, setHolidays] = useState([]);
   const [events, setEvents] = useState([]);
@@ -30,7 +31,8 @@ export default function AdminSchedulingTab({ api }) {
     id: '',
     effectiveFrom: '',
     startLocal: '',
-    endLocal: ''
+    endLocal: '',
+    weekdays: []
   });
   const [replacement, setReplacement] = useState({
     id: '',
@@ -40,12 +42,20 @@ export default function AdminSchedulingTab({ api }) {
   });
 
   const load = useCallback(async () => {
+    const loadSchedules = async () => {
+      const rows = [];
+      let cursor = null;
+      do {
+        const response = await api(`schedules?limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`);
+        rows.push(...response.data);
+        cursor = response.meta.nextCursor;
+      } while (cursor);
+      return rows;
+    };
     const [a, b, c, d, e, f] = await Promise.all(
-      ['schedules', 'batches', 'holidays', 'sessions/today', 'scheduler/review', 'events'].map(path =>
-        api(path)
-      )
+      [loadSchedules(), ...['batches', 'holidays', 'sessions/today', 'scheduler/review', 'events'].map(path => api(path))]
     );
-    setSchedules(a.data);
+    setSchedules(a);
     setBatches(b.data);
     setHolidays(c.data);
     setSessions(d.data);
@@ -123,6 +133,9 @@ export default function AdminSchedulingTab({ api }) {
   function batchLabel(batchId) {
     return batches.find(b => b._id === batchId)?.batchCode || batchId;
   }
+
+  const today = istDateString(0, new Date());
+  const visibleSchedules = showScheduleHistory ? schedules : schedules.filter(schedule => schedule.active && (!schedule.effectiveTo || schedule.effectiveTo >= today));
 
   return (
     <>
@@ -271,19 +284,22 @@ export default function AdminSchedulingTab({ api }) {
           </section>
 
           <section className="sp-card">
-            <h4 style={{ margin: 0, fontSize: '1.02rem' }}>Change future schedule time</h4>
+            <h4 style={{ margin: 0, fontSize: '1.02rem' }}>Change future schedule</h4>
+            <p className="sp-section-sub">Choose which days and times apply from the effective date. Earlier schedule dates remain unchanged.</p>
             <form
               style={{ marginTop: 0 }}
               onSubmit={e =>
                 submit(
                   e,
                   async () => {
+                    if (!revision.weekdays.length) throw new Error('Select at least one weekday.');
                     await api(`schedules/${revision.id}`, 'PATCH', {
                       effectiveFrom: revision.effectiveFrom,
                       startLocal: revision.startLocal,
-                      endLocal: revision.endLocal
+                      endLocal: revision.endLocal,
+                      weekdays: revision.weekdays
                     });
-                    setRevision({ id: '', effectiveFrom: '', startLocal: '', endLocal: '' });
+                    setRevision({ id: '', effectiveFrom: '', startLocal: '', endLocal: '', weekdays: [] });
                   },
                   'Future schedule updated.'
                 )
@@ -294,16 +310,28 @@ export default function AdminSchedulingTab({ api }) {
                 <select
                   required
                   value={revision.id}
-                  onChange={e => setRevision({ ...revision, id: e.target.value })}
+                  onChange={e => {
+                    const selected = schedules.find(schedule => schedule._id === e.target.value);
+                    setRevision({ ...revision, id: e.target.value, startLocal: selected?.startLocal || '', endLocal: selected?.endLocal || '', weekdays: selected?.weekdays || [] });
+                  }}
                 >
                   <option value="">Select schedule</option>
-                  {schedules.map(s => (
+                  {schedules.filter(s => s.active && (!s.effectiveTo || s.effectiveTo > today)).map(s => (
                     <option key={s._id} value={s._id}>
-                      {batchLabel(s.batchId)} · {s.effectiveFrom} · {s.startLocal}
+                      {batchLabel(s.batchId)} · {s.weekdays.map(n => WEEKDAYS[n - 1] || n).join(', ')} · {s.startLocal}–{s.endLocal} · {s.effectiveFrom} to {s.effectiveTo || 'ongoing'}
                     </option>
                   ))}
                 </select>
               </label>
+
+              {revision.id && <div>
+                <span style={{ display: 'block', fontSize: '0.825rem', fontWeight: 600, marginBottom: '0.45rem' }}>Weekdays</span>
+                <div className="sp-pill-group">{WEEKDAYS.map((name, index) => {
+                  const day = index + 1;
+                  const active = revision.weekdays.includes(day);
+                  return <button key={name} type="button" aria-pressed={active} className={`sp-chip${active ? ' is-active' : ''}`} onClick={() => setRevision({ ...revision, weekdays: active ? revision.weekdays.filter(value => value !== day) : [...revision.weekdays, day].sort((a, b) => a - b) })}>{name}</button>;
+                })}</div>
+              </div>}
 
               <div className="ap-three-col">
                 <label>
@@ -431,8 +459,12 @@ export default function AdminSchedulingTab({ api }) {
         <div className="ap-col-stack">
           <section className="sp-card">
             <h4 style={{ margin: 0, fontSize: '1.02rem' }}>Existing schedules</h4>
-            {schedules.length === 0 ? (
-              <p className="sp-section-sub">No schedules loaded.</p>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', margin: '0.75rem 0' }}>
+              <input type="checkbox" checked={showScheduleHistory} onChange={e => setShowScheduleHistory(e.target.checked)} />
+              Show past and inactive schedules
+            </label>
+            {visibleSchedules.length === 0 ? (
+              <p className="sp-section-sub">{showScheduleHistory ? 'No schedules loaded.' : 'No current or upcoming schedules loaded.'}</p>
             ) : (
               <div className="table-wrap" style={{ margin: 0 }}>
                 <table className="ap-table">
@@ -445,7 +477,7 @@ export default function AdminSchedulingTab({ api }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {schedules.map(s => (
+                    {visibleSchedules.map(s => (
                       <tr key={s._id}>
                         <td>
                           <strong>{batchLabel(s.batchId)}</strong>
@@ -463,7 +495,7 @@ export default function AdminSchedulingTab({ api }) {
                 </table>
               </div>
             )}
-            <small>Lists display the first page; use the API pagination for additional records.</small>
+            <small>Past and inactive schedules are retained for history.</small>
           </section>
 
           <section className="sp-card">
