@@ -34,6 +34,26 @@ describe.skipIf(!uri)('scheduling with MongoDB transactions', () => {
     await post('/auth/login', { identifier: 'A', password: 'administrator-password' });
   });
   afterAll(async () => { if (mongoose.connection.readyState === 1 && mongoose.connection.name === dbName) await mongoose.connection.dropDatabase(); await mongoose.disconnect(); });
+  it('reschedules a projected class within a week without changing its recurring schedule', async () => {
+    let day = tomorrow; for (let i = 0; i < 5; i++) day = nextDate(day);
+    const schedule = await Schedule.create({ batchId: batch._id, weekdays: [weekday(day)], startLocal: '08:00', endLocal: '09:00', effectiveFrom: day });
+    const list = await agent.get('/api/v1/reschedulable-sessions');
+    expect(list.status).toBe(200);
+    expect(list.body.data.some(row => row.scheduleId === String(schedule._id) && row.dateIST === day)).toBe(true);
+    const payload = { scheduledStartAt: istToUtc(nextDate(day), '16:00').toISOString(), scheduledEndAt: istToUtc(nextDate(day), '17:00').toISOString(), reason: 'Faculty leave' };
+    const moved = await post(`/schedules/${schedule._id}/occurrences/${day}/reschedule`, payload);
+    expect(moved.status).toBe(201);
+    const original = await ClassSession.findById(moved.body.data.replacesSessionId).lean();
+    expect(original.lifecycleStatus).toBe('POSTPONED');
+    expect(original.rosterIds.map(String)).toEqual([String(student._id)]);
+    expect(await AttendanceRecord.countDocuments({ sessionId: moved.body.data._id, status: 'PENDING' })).toBe(2);
+    expect((await post(`/schedules/${schedule._id}/occurrences/${day}/reschedule`, payload)).status).toBe(409);
+    await generateDay(day);
+    expect(await ClassSession.countDocuments({ scheduleId: schedule._id, scheduledStartAt: original.scheduledStartAt })).toBe(1);
+    expect((await Schedule.findById(schedule._id)).effectiveTo).toBeNull();
+    const refreshed = await agent.get('/api/v1/reschedulable-sessions');
+    expect(refreshed.body.data.some(row => row.scheduleId === String(schedule._id) && row.dateIST === day)).toBe(false);
+  });
   it('snapshots roster in IST, prevents duplicates, scopes access and preserves rescheduled sessions', async () => {
     const body = { batchId: String(batch._id), weekdays: [weekday(tomorrow)], startLocal: '10:00', endLocal: '11:00', effectiveFrom: tomorrow, effectiveTo: null };
     expect((await post('/schedules', { ...body, startLocal: '25:00' })).status).toBe(400);

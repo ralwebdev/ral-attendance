@@ -53,7 +53,7 @@ export default function AdminSchedulingTab({ api }) {
       return rows;
     };
     const [a, b, c, d, e, f] = await Promise.all(
-      [loadSchedules(), ...['batches', 'holidays', 'sessions/today', 'scheduler/review', 'events'].map(path => api(path))]
+      [loadSchedules(), ...['batches', 'holidays', 'reschedulable-sessions', 'scheduler/review', 'events'].map(path => api(path))]
     );
     setSchedules(a);
     setBatches(b.data);
@@ -371,14 +371,18 @@ export default function AdminSchedulingTab({ api }) {
           </section>
 
           <section className="sp-card">
-            <h4 style={{ margin: 0, fontSize: '1.02rem' }}>Reschedule today&apos;s session</h4>
+            <h4 style={{ margin: 0, fontSize: '1.02rem' }}>Reschedule a session in the next week</h4>
+            <p>Choose one class from today through seven days ahead. The recurring schedule stays the same.</p>
             <form
               style={{ marginTop: 0 }}
               onSubmit={e =>
                 submit(
                   e,
                   async () => {
-                    await api(`sessions/${replacement.id}/reschedule`, 'POST', {
+                    const selected = sessions.find(session => session.id === replacement.id);
+                    if (!selected) throw new Error('Select an available session.');
+                    const path = selected.scheduleId ? `schedules/${selected.scheduleId}/occurrences/${selected.dateIST}/reschedule` : `sessions/${selected.id}/reschedule`;
+                    await api(path, 'POST', {
                       scheduledStartAt: new Date(
                         replacement.scheduledStartAt + ':00+05:30'
                       ).toISOString(),
@@ -407,10 +411,9 @@ export default function AdminSchedulingTab({ api }) {
                 >
                   <option value="">Select session</option>
                   {sessions
-                    .filter(s => s.lifecycleStatus === 'SCHEDULED')
                     .map(s => (
-                      <option key={s._id} value={s._id}>
-                        {batchLabel(s.batchId)} · {formatIstDateTime(s.scheduledStartAt)}
+                      <option key={s.id} value={s.id}>
+                        {s.batchCode || batchLabel(s.batchId)} · {formatIstDateTime(s.scheduledStartAt)}
                       </option>
                     ))}
                 </select>

@@ -93,6 +93,34 @@ export function createScheduling(auth) {
     res.set('Cache-Control', 'no-store').json({ data: row, meta: {} });
   }));
   const admin = [auth.authenticate, auth.authorize('ADMIN'), auth.csrfProtection];
+  router.get('/reschedulable-sessions', ...admin, wrap(async (req, res) => {
+    const today = todayIST();
+    let until = today;
+    for (let i = 0; i < 7; i++) until = nextDate(until);
+    const [sessions, schedules, holidays, events, batches] = await Promise.all([
+      ClassSession.find({ dateIST: { $gte: today, $lte: until } }).lean(),
+      Schedule.find({ active: true, effectiveFrom: { $lte: until }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: today } }] }).lean(),
+      Holiday.find({ dateIST: { $gte: today, $lte: until } }).lean(),
+      InstitutionEvent.find({ dateIST: { $gte: today, $lte: until } }).lean(),
+      Batch.find({ active: true }).select('_id batchCode').lean()
+    ]);
+    const batchNames = new Map(batches.map(batch => [String(batch._id), batch.batchCode]));
+    const existing = new Set(sessions.map(row => `${row.scheduleId}:${row.scheduledStartAt.toISOString()}`));
+    const now = new Date();
+    const rows = sessions.filter(row => row.lifecycleStatus === 'SCHEDULED' && row.scheduledStartAt > now).map(row => ({ id: String(row._id), batchId: String(row.batchId), batchCode: batchNames.get(String(row.batchId)), scheduledStartAt: row.scheduledStartAt }));
+    for (let day = today; day <= until; day = nextDate(day)) {
+      if (holidays.some(holiday => holiday.dateIST === day)) continue;
+      for (const schedule of schedules) {
+        if (!batchNames.has(String(schedule.batchId)) || day < schedule.effectiveFrom || (schedule.effectiveTo && day > schedule.effectiveTo) || !schedule.weekdays.includes(weekday(day))) continue;
+        if (events.some(event => event.dateIST === day && eventOverlaps(event, schedule.startLocal, schedule.endLocal))) continue;
+        const start = istToUtc(day, schedule.startLocal);
+        if (start <= now || existing.has(`${schedule._id}:${start.toISOString()}`)) continue;
+        rows.push({ id: `${schedule._id}:${day}`, scheduleId: String(schedule._id), dateIST: day, batchId: String(schedule.batchId), batchCode: batchNames.get(String(schedule.batchId)), scheduledStartAt: start });
+      }
+    }
+    rows.sort((a, b) => a.scheduledStartAt - b.scheduledStartAt);
+    res.set('Cache-Control', 'no-store').json({ data: rows, meta: { from: today, until } });
+  }));
   router.get('/events', ...admin, wrap((req, res) => page(req, res, InstitutionEvent)));
   router.post('/events', ...admin, wrap(async (req, res) => {
     const schema = z.discriminatedUnion('allDay', [
@@ -150,8 +178,13 @@ export function createScheduling(auth) {
   router.get('/scheduler/review', ...admin, wrap(async (req, res) => {
     const state = await SchedulerState.findOne({ key: 'daily' }).lean(); res.set('Cache-Control', 'no-store').json({ data: { lastProcessedDate: state?.lastProcessedDate ?? null, missedDates: state?.missedDates ?? [] }, meta: {} });
   }));
-  router.post('/sessions/:id/reschedule', ...admin, wrap(async (req, res) => {
+  const reschedule = wrap(async (req, res) => {
     if (!id.safeParse(req.params.id).success) return fail(req, res, 400, 'INVALID_REQUEST', 'Invalid identifier');
+    const occurrenceDate = req.params.date;
+    if (occurrenceDate) {
+      let limit = todayIST(); for (let i = 0; i < 7; i++) limit = nextDate(limit);
+      if (!validDate(occurrenceDate) || occurrenceDate < todayIST() || occurrenceDate > limit) return fail(req, res, 400, 'INVALID_REQUEST', 'Class date must be within the next week');
+    }
     const iso = z.iso.datetime();
     const data = parse(z.object({ scheduledStartAt: iso, scheduledEndAt: iso, reason: z.string().trim().min(1).max(500) }).strict(), req.body, req, res); if (!data) return;
     const start = new Date(data.scheduledStartAt), end = new Date(data.scheduledEndAt);
@@ -159,7 +192,25 @@ export function createScheduling(auth) {
     const conflicts = await InstitutionEvent.find({ dateIST: { $gte: todayIST(start), $lte: todayIST(end) } }).lean();
     if (conflicts.some(event => start < (event.allDay ? istToUtc(nextDate(event.dateIST), '00:00') : istToUtc(event.dateIST, event.endLocal)) && end > (event.allDay ? istToUtc(event.dateIST, '00:00') : istToUtc(event.dateIST, event.startLocal)))) return fail(req, res, 409, 'CONFLICT', 'Replacement overlaps an institution event');
     const result = await transact(async session => {
-      const old = await ClassSession.findOne({ _id: req.params.id, lifecycleStatus: 'SCHEDULED', scheduledStartAt: { $gt: new Date() } }).session(session);
+      let old;
+      if (occurrenceDate) {
+        const schedule = await Schedule.findOne({ _id: req.params.id, active: true, weekdays: weekday(occurrenceDate), effectiveFrom: { $lte: occurrenceDate }, $or: [{ effectiveTo: null }, { effectiveTo: { $gte: occurrenceDate } }] }).session(session).lean();
+        if (!schedule || istToUtc(occurrenceDate, schedule.startLocal) <= new Date()) return null;
+        if (await Holiday.exists({ dateIST: occurrenceDate }).session(session)) return null;
+        const events = await InstitutionEvent.find({ dateIST: occurrenceDate }).session(session).lean();
+        if (events.some(event => eventOverlaps(event, schedule.startLocal, schedule.endLocal))) return null;
+        const originalStart = istToUtc(occurrenceDate, schedule.startLocal);
+        old = await ClassSession.findOne({ scheduleId: schedule._id, scheduledStartAt: originalStart }).session(session);
+        if (!old) {
+          const batch = await Batch.findOne({ _id: schedule.batchId, active: true }).session(session).lean();
+          if (!batch || !await User.exists({ _id: batch.teacherId, role: 'FACULTY', isActive: true }).session(session)) return null;
+          const enrollments = await Enrollment.find({ batchId: batch._id, active: true }).session(session).lean();
+          const roster = await User.find({ _id: { $in: enrollments.map(row => row.studentId) }, role: 'STUDENT', isActive: true }).select('_id').session(session).lean();
+          [old] = await ClassSession.create([{ scheduleId: schedule._id, batchId: batch._id, teacherId: batch.teacherId, rosterIds: roster.map(row => row._id), dateIST: occurrenceDate, mode: batch.mode, scheduledStartAt: originalStart, scheduledEndAt: istToUtc(occurrenceDate, schedule.endLocal), locationOrLink: batch.locationOrLink }], { session });
+          await createRecords(old, session);
+        }
+      } else old = await ClassSession.findOne({ _id: req.params.id }).session(session);
+      if (!old || old.lifecycleStatus !== 'SCHEDULED' || old.scheduledStartAt <= new Date()) return null;
       if (!old || await AttendanceRecord.exists({ sessionId: old._id, status: { $ne: 'PENDING' } }).session(session)) return null;
       const changed = await ClassSession.updateOne({ _id: old._id, lifecycleStatus: 'SCHEDULED', version: old.version }, { $set: { lifecycleStatus: 'POSTPONED', classStatus: 'POSTPONED', remarks: data.reason }, $inc: { version: 1 } }, { session });
       if (!changed.modifiedCount) return null;
@@ -168,6 +219,8 @@ export function createScheduling(auth) {
     });
     if (!result) return fail(req, res, 409, 'CONFLICT', 'Session is unavailable for rescheduling');
     res.status(201).json({ data: result, meta: {} });
-  }));
+  });
+  router.post('/sessions/:id/reschedule', ...admin, reschedule);
+  router.post('/schedules/:id/occurrences/:date/reschedule', ...admin, reschedule);
   return router;
 }
